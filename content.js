@@ -2,6 +2,47 @@ const DEFAULTS = { cardWidth: 320, maxAgeDays: 0 }; // maxAgeDays: 0 = filter of
 
 let settings = { ...DEFAULTS };
 
+// Video IDs the user chose to hide. Kept in storage.local, not storage.sync:
+// sync caps each item at 8 KB, and a long hide list could go past that.
+let hiddenIds = new Set();
+
+// The video ID of a card, from its watch link. Null for playlists, channels,
+// shelves and anything else without a single video.
+function videoIdFor(renderer) {
+  const link = renderer.querySelector('a[href*="/watch?v="]');
+  if (!link) return null;
+  try {
+    return new URL(link.href, location.origin).searchParams.get('v');
+  } catch (e) {
+    return null;
+  }
+}
+
+function hideVideo(id) {
+  hiddenIds.add(id);
+  chrome.storage.local.set({ hiddenVideos: [...hiddenIds] });
+  applyAll();
+}
+
+// A small Hide button on each video card. The ID is read from the card at
+// click time, not captured when the button is made, because YouTube can
+// reuse a card element for a different video as the page updates.
+function ensureHideButton(renderer) {
+  if (renderer.querySelector(':scope > .yt-grid-hide')) return;
+  const btn = document.createElement('button');
+  btn.className = 'yt-grid-hide';
+  btn.type = 'button';
+  btn.textContent = 'Hide';
+  btn.title = 'Hide this video in the grid';
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const id = videoIdFor(renderer);
+    if (id) hideVideo(id);
+  });
+  renderer.appendChild(btn);
+}
+
 function applyCardWidth(width) {
   document.documentElement.style.setProperty('--yt-grid-card-width', width + 'px');
 }
@@ -53,6 +94,12 @@ function ageInDays(text) {
 // same as live streams already did on search results.
 function applyAgeFilter() {
   document.querySelectorAll('ytd-video-renderer, ytd-rich-item-renderer, ytd-search yt-lockup-view-model').forEach((renderer) => {
+    const id = videoIdFor(renderer);
+    if (id !== null) ensureHideButton(renderer);
+    if (id !== null && hiddenIds.has(id)) {
+      gridCellFor(renderer).style.display = 'none';
+      return;
+    }
     const spans = renderer.querySelectorAll(
       'span.inline-metadata-item, span.ytContentMetadataViewModelMetadataText'
     );
@@ -132,7 +179,19 @@ chrome.storage.sync.get(DEFAULTS, (stored) => {
   applyAll();
 });
 
+chrome.storage.local.get({ hiddenVideos: [] }, (stored) => {
+  hiddenIds = new Set(stored.hiddenVideos);
+  applyAll();
+});
+
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local') {
+    if (changes.hiddenVideos) {
+      hiddenIds = new Set(changes.hiddenVideos.newValue || []);
+      applyAll();
+    }
+    return;
+  }
   if (area !== 'sync') return;
   if (changes.cardWidth) settings.cardWidth = changes.cardWidth.newValue;
   if (changes.maxAgeDays) settings.maxAgeDays = changes.maxAgeDays.newValue;
