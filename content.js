@@ -108,8 +108,9 @@ function applyAgeFilter() {
       const a = ageInDays(span.textContent);
       if (a !== null) age = a;
     });
-    if (age === null) return; // no parsable date found, leave it alone
-    const tooOld = settings.maxAgeDays > 0 && age > settings.maxAgeDays;
+    // No parsable date: the age filter can't judge it, so show it. This also
+    // brings back a card that was hidden by the Hide button and then unhidden.
+    const tooOld = age !== null && settings.maxAgeDays > 0 && age > settings.maxAgeDays;
     gridCellFor(renderer).style.display = tooOld ? 'none' : '';
   });
 }
