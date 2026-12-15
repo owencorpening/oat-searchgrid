@@ -32,7 +32,7 @@ It collects nothing and sends nothing anywhere. Its only permission is to save i
 Limits
 The recency filter reads YouTube's English date text ("3 days ago"), so it works when YouTube's language is English. Videos with no date, such as live streams and Shorts shelves, are always shown.
 
-Free and open source (MIT): https://github.com/owencorpening/yt-grid-extension
+Free and open source (MIT): https://github.com/owencorpening/oat-searchgrid
 Support: https://owensappliedthinking.com/tools/search-grid/
 
 YouTube is a trademark of Google LLC. This extension is not made, endorsed, or sponsored by Google or YouTube.
