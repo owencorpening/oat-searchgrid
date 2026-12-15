@@ -5,7 +5,7 @@
 
 # Search Grid & Recency Filter for YouTube™
 
-[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/ljghjhddjnnnjmaakpimcbidjckddgdf)](https://chromewebstore.google.com/detail/search-grid-recency-filte/ljghjhddjnnnjmaakpimcbidjckddgdf) [![license](https://img.shields.io/github/license/owencorpening/yt-grid-extension)](LICENSE) [![status](https://img.shields.io/badge/status-stable-green)](https://github.com/owencorpening/yt-grid-extension)
+[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/ljghjhddjnnnjmaakpimcbidjckddgdf)](https://chromewebstore.google.com/detail/search-grid-recency-filte/ljghjhddjnnnjmaakpimcbidjckddgdf) [![license](https://img.shields.io/github/license/owencorpening/oat-searchgrid)](LICENSE) [![status](https://img.shields.io/badge/status-stable-green)](https://github.com/owencorpening/oat-searchgrid)
 
 A free Chrome extension that does three things on YouTube:
 
