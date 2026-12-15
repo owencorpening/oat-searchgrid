@@ -155,10 +155,14 @@ ytd-search #contents.ytd-item-section-renderer > yt-lockup-view-model .ytLockupV
   padding: 0 !important;
 }
 /* Hide button on each video card (content.js). Shown on hover; the card
-   becomes a positioning context so the button sits in its corner. */
+   becomes a positioning context so the button sits in its corner. Bottom
+   corner, in the title/metadata area, not over the thumbnail: hovering the
+   thumbnail starts YouTube's inline preview, whose player covers the
+   thumbnail and takes the hover away from the card (seen 2026-12-14 on the
+   homepage), so a button there faded out before it could be clicked. */
 .yt-grid-hide {
   position: absolute !important;
-  top: 6px;
+  bottom: 6px;
   right: 6px;
   z-index: 5;
   padding: 2px 8px;
