@@ -1,10 +1,22 @@
 const DEFAULTS = { cardWidth: 320, maxAgeDays: 0 };
 
+function showHiddenCount(ids) {
+  const n = ids.length;
+  document.getElementById('hiddenCount').textContent =
+    n === 0 ? 'None' : n + (n === 1 ? ' video hidden' : ' videos hidden');
+  document.getElementById('unhide').disabled = n === 0;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   chrome.storage.sync.get(DEFAULTS, (s) => {
     document.getElementById('cardWidth').value = s.cardWidth;
     document.getElementById('maxAgeDays').value = s.maxAgeDays;
   });
+  chrome.storage.local.get({ hiddenVideos: [] }, (s) => showHiddenCount(s.hiddenVideos));
+});
+
+document.getElementById('unhide').addEventListener('click', () => {
+  chrome.storage.local.set({ hiddenVideos: [] }, () => showHiddenCount([]));
 });
 
 document.getElementById('save').addEventListener('click', () => {

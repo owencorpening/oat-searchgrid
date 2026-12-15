@@ -95,6 +95,61 @@ async function measureColumns(page, widthPx) {
   });
 }
 
+// Hide button behaviour (content.js). Runs content.js on a tiny page served
+// from a fake youtube.com origin (route-intercepted, no network) with a stub
+// chrome.storage, then hides one dated and one undated video and unhides all.
+// Both must come back: an undated card (no "... ago" text) used to stay hidden.
+const CONTENT_JS = fs.readFileSync(path.join(ROOT, 'content.js'), 'utf8');
+const HIDE_PAGE = `<!doctype html><html><body>
+<ytd-search><div id="contents" class="ytd-item-section-renderer">
+  <ytd-video-renderer id="dated"><a href="https://www.youtube.com/watch?v=AAAAAAAAAAA">dated</a>
+    <span class="inline-metadata-item">2 days ago</span></ytd-video-renderer>
+  <ytd-video-renderer id="undated"><a href="https://www.youtube.com/watch?v=BBBBBBBBBBB">undated</a></ytd-video-renderer>
+</div></ytd-search></body></html>`;
+
+async function checkHide(page) {
+  await page.route('https://www.youtube.com/hide-test', (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: HIDE_PAGE }));
+  await page.addInitScript(() => {
+    const listeners = [];
+    const local = {};
+    window.chrome = { storage: {
+      sync: { get: (d, cb) => cb({ ...d }), set: (o, cb) => cb && cb() },
+      local: {
+        get: (d, cb) => cb({ ...d, ...local }),
+        set: (o, cb) => {
+          const changes = {};
+          for (const k in o) changes[k] = { oldValue: local[k], newValue: o[k] };
+          Object.assign(local, o);
+          listeners.forEach((f) => f(changes, 'local'));
+          if (cb) cb();
+        },
+      },
+      onChanged: { addListener: (f) => listeners.push(f) },
+    } };
+  });
+  await page.goto('https://www.youtube.com/hide-test', { waitUntil: 'load' });
+  await page.addStyleTag({ content: GRID_CSS });
+  await page.addScriptTag({ content: CONTENT_JS });
+  const shown = () => page.evaluate(() =>
+    ['dated', 'undated'].map((id) => document.getElementById(id).style.display !== 'none'));
+  const results = [];
+  const buttons = await page.evaluate(() =>
+    ['dated', 'undated'].map((id) => !!document.querySelector('#' + id + ' > .yt-grid-hide')));
+  results.push({ test: 'hide buttons', ok: buttons.every(Boolean), got: buttons });
+  await page.evaluate(() => {
+    document.querySelector('#dated > .yt-grid-hide').click();
+    document.querySelector('#undated > .yt-grid-hide').click();
+  });
+  let s = await shown();
+  results.push({ test: 'hide hides', ok: !s[0] && !s[1], got: s });
+  await page.evaluate(() => chrome.storage.local.set({ hiddenVideos: [] }));
+  s = await shown();
+  results.push({ test: 'unhide all', ok: s[0] && s[1], got: s });
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  return results;
+}
+
 async function main() {
   const { chromium } = resolvePlaywright();
   const browser = await chromium.launch({ headless: true, executablePath: CHROME });
@@ -136,6 +191,14 @@ async function main() {
       `  ${reflowOk ? 'PASS' : 'FAIL'}  reflow             500px=${colsWide}col 150px=${colsNarrow}col`
     );
     if (!reflowOk) failures.push(`${file}: grid did not add columns as cards narrow (${colsWide} -> ${colsNarrow})`);
+  }
+
+  console.log('\nhide button');
+  const hidePage = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  for (const r of await checkHide(hidePage)) {
+    checks++;
+    console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test.padEnd(18)} shown/present [dated, undated] = ${JSON.stringify(r.got)}`);
+    if (!r.ok) failures.push(`hide button: ${r.test} got ${JSON.stringify(r.got)}`);
   }
 
   await browser.close();
