@@ -7,13 +7,16 @@
 
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/ljghjhddjnnnjmaakpimcbidjckddgdf)](https://chromewebstore.google.com/detail/search-grid-recency-filte/ljghjhddjnnnjmaakpimcbidjckddgdf) [![license](https://img.shields.io/github/license/owencorpening/yt-grid-extension)](LICENSE) [![status](https://img.shields.io/badge/status-stable-green)](https://github.com/owencorpening/yt-grid-extension)
 
-A free Chrome extension that does two things on YouTube:
+A free Chrome extension that does three things on YouTube:
 
 - **Grid view for search results.** Shows search results as a grid of
   cards instead of one long list. You choose how wide each card is, so you
   choose how many columns you get.
 - **Recency filter.** Hides videos older than a number of days you pick,
   on search results and on the home page. Off by default.
+- **Hide a video.** Hover a video's title area and click **Hide** to drop
+  it from search results and the home page. The popup shows how many are
+  hidden and has **Unhide all**.
 
 Both settings live in the toolbar popup and apply as soon as you press
 **Save**.
@@ -24,7 +27,8 @@ Both settings live in the toolbar popup and apply as soon as you press
 - Privacy policy: <https://owensappliedthinking.com/tools/search-grid/privacy/>
 
 **Privacy in one line:** it collects nothing, sends nothing anywhere, and
-asks only for permission to save its own two settings.
+asks only for permission to save its own two settings and the list of
+videos you hid, in your browser.
 
 **Limits:** the recency filter reads YouTube's English date text ("3d ago",
 "2 weeks ago"), so it only works with YouTube set to English. Cards with no
@@ -82,7 +86,9 @@ no tab reload needed.
   scroll, on both pages. Off by default (`0` = show all ages).
 
 Settings are stored via `chrome.storage.sync` and applied by a content
-script — no options page, no background service worker, no permissions
+script. Hidden video IDs are kept in `chrome.storage.local`, not sync,
+because sync caps each item at 8 KB and a long hide list could pass that.
+There's no options page, no background service worker, and no permissions
 beyond `storage`.
 
 YouTube is a single-page app: navigating to a search results page via
@@ -206,6 +212,12 @@ mistaken for an oversight later.
   summary/`description`, so the listing matches what people search for.
   `homepage_url` and the support/privacy links moved to
   owensappliedthinking.com. No code change.
+- v1.3.0: per-video **Hide** button on search results and the home page,
+  in the card's bottom-right corner (the title area, so YouTube's hover
+  preview doesn't cover it). Hidden video IDs are saved in
+  `chrome.storage.local`; the popup shows the count and has **Unhide all**.
+  Cards with no parsable date are now always shown by the recency filter,
+  so unhidden cards come back.
 
 ## Trademark
 
