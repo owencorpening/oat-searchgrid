@@ -7,6 +7,8 @@
 
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/ljghjhddjnnnjmaakpimcbidjckddgdf)](https://chromewebstore.google.com/detail/search-grid-recency-filte/ljghjhddjnnnjmaakpimcbidjckddgdf) [![license](https://img.shields.io/github/license/owencorpening/oat-searchgrid)](LICENSE) [![status](https://img.shields.io/badge/status-stable-green)](https://github.com/owencorpening/oat-searchgrid)
 
+If Search Grid is useful to you, you can [buy me a coffee](https://buymeacoffee.com/owencorpening).
+
 A free Chrome extension that does three things on YouTube:
 
 - **Grid view for search results.** Shows search results as a grid of
