@@ -9,7 +9,7 @@
 
 If Search Grid is useful to you, you can [buy me a coffee](https://buymeacoffee.com/owencorpening).
 
-A free Chrome extension that does three things on YouTube:
+A free Chrome extension for YouTube:
 
 - **Grid view for search results.** Shows search results as a grid of
   cards instead of one long list. You choose how wide each card is, so you
@@ -18,7 +18,11 @@ A free Chrome extension that does three things on YouTube:
   on search results and on the home page. Off by default.
 - **Hide a video.** Hover a video's title area and click **Hide** to drop
   it from search results and the home page. The popup shows how many are
-  hidden and has **Unhide all**.
+  hidden and has **Unhide all**. Your hide list stays on this computer;
+  it isn't synced.
+- **Works on top of YouTube's own filters.** Use YouTube's Filter button
+  as usual; the recency filter then hides anything older than your days
+  from what's left.
 
 Both settings live in the toolbar popup and apply as soon as you press
 **Save**.
@@ -33,7 +37,9 @@ asks only for permission to save its own two settings and the list of
 videos you hid, in your browser.
 
 **Limits:** the recency filter reads YouTube's English date text ("3d ago",
-"2 weeks ago"), so it only works with YouTube set to English. Cards with no
+"2 weeks ago"), so it only works with YouTube set to English. Ages come from YouTube's
+rounded text, such as "5y ago" or "3 weeks ago", so the filter is
+approximate for older videos. Cards with no
 date, such as live streams and Shorts shelves, are always left alone.
 
 ## Alternatives
