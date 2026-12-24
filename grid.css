@@ -108,6 +108,20 @@ ytd-search #contents.ytd-item-section-renderer > :is(
   order: 2000000000;
 }
 
+/* Hide Shorts, and Hide suggestion shelves (content.js sets the classes from
+   the popup). Both go by links, never by a title, which changes with YouTube's
+   language. Shorts: a shelf or single result with /shorts/ links and no /watch
+   link, so a video that only mentions a Short stays. Suggestions: any other
+   shelf or row of cards that is its own item in the results; the chapter rows
+   inside a video's card are not. Links checked on live YouTube, 2026-12-24. */
+.yt-grid-no-shorts ytd-search #contents.ytd-item-section-renderer
+  > :not(ytd-channel-renderer, ytd-ad-slot-renderer, ytd-search-pyv-renderer):has(a[href*="/shorts/"]):not(:has(a[href*="/watch?"])),
+.yt-grid-no-shelves ytd-search #contents.ytd-item-section-renderer
+  > :is(ytd-shelf-renderer, grid-shelf-view-model, ytd-horizontal-card-list-renderer):not(:has(a[href*="/shorts/"]):not(:has(a[href*="/watch?"]))) {
+  --yt-grid-removed: 1;
+  display: none !important;
+}
+
 /* Vertical spacing: a bottom margin on each item instead of row-gap, so
    content.js can drop it on items that render nothing. */
 ytd-search #contents.ytd-item-section-renderer > *,
