@@ -1,0 +1,38 @@
+<!doctype html>
+<!--
+  Search results for the recency filter: one card per date text. The text
+  shapes of the short "Streamed", live and plain cards match signed-out YouTube
+  (checked 2026-12-24); "Premiered" and upcoming wording was not seen live.
+  data-age30 is the state the recency filter should leave the card in at 30
+  days. The "title-*" cards have date-like words in the title only.
+-->
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>ytd-search, ytd-video-renderer, ytd-rich-item-renderer, yt-lockup-view-model { display: block; }</style>
+</head>
+<body>
+  <ytd-search>
+    <div id="contents" class="ytd-item-section-renderer">
+      <ytd-video-renderer data-test="streamed-old" data-age30="hidden"><a id="video-title" href="https://www.youtube.com/watch?v=FIXTURE0000">Cup final</a><span class="inline-metadata-item">1.9M</span><span class="inline-metadata-item">Streamed 4y ago</span></ytd-video-renderer>
+      <ytd-video-renderer data-test="streamed-new" data-age30="shown"><a id="video-title" href="https://www.youtube.com/watch?v=FIXTURE0001">Derby replay</a><span class="inline-metadata-item">239K</span><span class="inline-metadata-item">Streamed 3d ago</span></ytd-video-renderer>
+      <ytd-video-renderer data-test="streamed-old-long" data-age30="hidden"><a id="video-title" href="https://www.youtube.com/watch?v=FIXTURE0002">Cup final, long units</a><span class="inline-metadata-item">1.9M views</span><span class="inline-metadata-item">Streamed 4 years ago</span></ytd-video-renderer>
+      <ytd-video-renderer data-test="streamed-new-long" data-age30="shown"><a id="video-title" href="https://www.youtube.com/watch?v=FIXTURE0003">Derby replay, long units</a><span class="inline-metadata-item">239K views</span><span class="inline-metadata-item">Streamed 3 days ago</span></ytd-video-renderer>
+      <ytd-video-renderer data-test="premiered-old" data-age30="hidden"><a id="video-title" href="https://www.youtube.com/watch?v=FIXTURE0004">Trailer</a><span class="inline-metadata-item">14M</span><span class="inline-metadata-item">Premiered 2y ago</span></ytd-video-renderer>
+      <ytd-video-renderer data-test="premiered-new" data-age30="shown"><a id="video-title" href="https://www.youtube.com/watch?v=FIXTURE0005">New trailer</a><span class="inline-metadata-item">10K</span><span class="inline-metadata-item">Premiered 5h ago</span></ytd-video-renderer>
+      <ytd-video-renderer data-test="premiered-old-long" data-age30="hidden"><a id="video-title" href="https://www.youtube.com/watch?v=FIXTURE0006">Trailer, long units</a><span class="inline-metadata-item">14M views</span><span class="inline-metadata-item">Premiered 2 years ago</span></ytd-video-renderer>
+      <ytd-video-renderer data-test="premiered-new-long" data-age30="shown"><a id="video-title" href="https://www.youtube.com/watch?v=FIXTURE0007">New trailer, long units</a><span class="inline-metadata-item">10K views</span><span class="inline-metadata-item">Premiered 5 hours ago</span></ytd-video-renderer>
+      <ytd-video-renderer data-test="plain-old" data-age30="hidden"><a id="video-title" href="https://www.youtube.com/watch?v=FIXTURE0008">Old upload</a><span class="inline-metadata-item">447K</span><span class="inline-metadata-item">11y ago</span></ytd-video-renderer>
+      <ytd-video-renderer data-test="plain-new" data-age30="shown"><a id="video-title" href="https://www.youtube.com/watch?v=FIXTURE0009">New upload</a><span class="inline-metadata-item">3M</span><span class="inline-metadata-item">21h ago</span></ytd-video-renderer>
+      <ytd-video-renderer data-test="plain-old-long" data-age30="hidden"><a id="video-title" href="https://www.youtube.com/watch?v=FIXTURE0010">Old upload, long units</a><span class="inline-metadata-item">447K views</span><span class="inline-metadata-item">11 years ago</span></ytd-video-renderer>
+      <ytd-video-renderer data-test="plain-new-long" data-age30="shown"><a id="video-title" href="https://www.youtube.com/watch?v=FIXTURE0011">New upload, long units</a><span class="inline-metadata-item">3M views</span><span class="inline-metadata-item">2 weeks ago</span></ytd-video-renderer>
+      <ytd-video-renderer data-test="live-now" data-age30="shown"><a id="video-title" href="https://www.youtube.com/watch?v=FIXTURE0012">Live match</a><span class="inline-metadata-item">913 watching</span></ytd-video-renderer>
+      <ytd-video-renderer data-test="upcoming-premiere" data-age30="shown"><a id="video-title" href="https://www.youtube.com/watch?v=FIXTURE0013">Upcoming premiere</a><span class="inline-metadata-item">12 waiting</span><span class="inline-metadata-item">Premieres 12/31/26, 6:00 PM</span></ytd-video-renderer>
+      <ytd-video-renderer data-test="upcoming-stream" data-age30="shown"><a id="video-title" href="https://www.youtube.com/watch?v=FIXTURE0014">Upcoming stream</a><span class="inline-metadata-item">40 waiting</span><span class="inline-metadata-item">Scheduled for 12/31/26, 6:00 PM</span></ytd-video-renderer>
+      <ytd-video-renderer data-test="title-streamed" data-age30="shown"><a id="video-title" href="https://www.youtube.com/watch?v=FIXTURE0015">Streamed 4y ago</a><span class="inline-metadata-item">5K</span><span class="inline-metadata-item">2d ago</span></ytd-video-renderer>
+      <ytd-video-renderer data-test="title-premiered" data-age30="shown"><a id="video-title" href="https://www.youtube.com/watch?v=FIXTURE0016">Premiered 2 years ago: a look back</a><span class="inline-metadata-item">913 watching</span></ytd-video-renderer>
+      <ytd-video-renderer data-test="title-scheduled" data-age30="shown"><a id="video-title" href="https://www.youtube.com/watch?v=FIXTURE0017">Scheduled for launch 3 years ago</a><span class="inline-metadata-item">5K</span><span class="inline-metadata-item">Streamed 3d ago</span></ytd-video-renderer>
+    </div>
+  </ytd-search>
+</body>
+</html>

@@ -107,14 +107,16 @@ const HIDE_PAGE = `<!doctype html><html><body>
   <ytd-video-renderer id="undated"><a href="https://www.youtube.com/watch?v=BBBBBBBBBBB">undated</a></ytd-video-renderer>
 </div></ytd-search></body></html>`;
 
-async function checkHide(page) {
-  await page.route('https://www.youtube.com/hide-test', (route) =>
-    route.fulfill({ status: 200, contentType: 'text/html', body: HIDE_PAGE }));
-  await page.addInitScript(() => {
+// Serves html from a fake youtube.com URL and runs content.js on it, with a
+// stub chrome.storage whose sync area holds the given settings.
+async function loadWithContentScript(page, url, html, syncSettings = {}) {
+  await page.route(url, (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: html }));
+  await page.addInitScript((sync) => {
     const listeners = [];
     const local = {};
     window.chrome = { storage: {
-      sync: { get: (d, cb) => cb({ ...d }), set: (o, cb) => cb && cb() },
+      sync: { get: (d, cb) => cb({ ...d, ...sync }), set: (o, cb) => cb && cb() },
       local: {
         get: (d, cb) => cb({ ...d, ...local }),
         set: (o, cb) => {
@@ -127,10 +129,14 @@ async function checkHide(page) {
       },
       onChanged: { addListener: (f) => listeners.push(f) },
     } };
-  });
-  await page.goto('https://www.youtube.com/hide-test', { waitUntil: 'load' });
+  }, syncSettings);
+  await page.goto(url, { waitUntil: 'load' });
   await page.addStyleTag({ content: GRID_CSS });
   await page.addScriptTag({ content: CONTENT_JS });
+}
+
+async function checkHide(page) {
+  await loadWithContentScript(page, 'https://www.youtube.com/hide-test', HIDE_PAGE);
   const shown = () => page.evaluate(() =>
     ['dated', 'undated'].map((id) => document.getElementById(id).style.display !== 'none'));
   const results = [];
@@ -148,6 +154,43 @@ async function checkHide(page) {
   results.push({ test: 'unhide all', ok: s[0] && s[1], got: s });
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   return results;
+}
+
+// Recency filter (content.js). AGE_CASES go straight to ageInDays(); the ages-*
+// fixtures check what the filter does with whole cards at 30 days.
+const PLAIN_AGES = [
+  ['30 seconds ago', 0], ['30s ago', 0], ['5 minutes ago', 0], ['5m ago', 0],
+  ['1 hour ago', 0], ['22h ago', 0], ['1 day ago', 1], ['3 days ago', 3], ['3d ago', 3],
+  ['2 weeks ago', 14], ['2w ago', 14], ['4 months ago', 120], ['4mo ago', 120],
+  ['1 year ago', 365], ['4 years ago', 1460], ['4y ago', 1460],
+];
+const AGE_CASES = [
+  ...PLAIN_AGES,
+  ...PLAIN_AGES.map(([text, age]) => ['Streamed ' + text, age]),
+  ...PLAIN_AGES.map(([text, age]) => ['Premiered ' + text, age]),
+  ['  Streamed 4y ago\n', 1460],
+  ['Streamed\u00a04y ago', 1460],
+  ...[
+    '', '913 watching', '1.9M views', 'LIVE', 'Streamed', 'Streamed live',
+    'Premieres 12/31/26, 6:00 PM', 'Premieres in 3 days', 'Premieres 3d ago',
+    'Scheduled for 12/31/26, 6:00 PM', 'Scheduled for 3 days ago',
+    'Streamed 4y ago: the full match', 'We streamed 4y ago',
+    'Premiered 2 years ago, still great', 'The show that premiered 2 years ago',
+    'Premieres and streamed 4y ago', 'Scheduled for launch 3 years ago',
+  ].map((text) => [text, null]),
+];
+
+async function checkAges(page, file) {
+  const html = fs.readFileSync(path.join(__dirname, 'fixtures', file), 'utf8');
+  await loadWithContentScript(page, 'https://www.youtube.com/' + file, html, { maxAgeDays: 30 });
+  const parsed = await page.evaluate((texts) => texts.map((t) => ageInDays(t)), AGE_CASES.map(([t]) => t));
+  const cards = await page.evaluate(() => [...document.querySelectorAll('[data-age30]')].map((el) => ({
+    test: el.dataset.test,
+    expect: el.dataset.age30,
+    got: getComputedStyle(el).display === 'none' ? 'hidden' : 'shown',
+  })));
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  return { parsed, cards };
 }
 
 async function main() {
@@ -199,6 +242,29 @@ async function main() {
     checks++;
     console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test.padEnd(18)} shown/present [dated, undated] = ${JSON.stringify(r.got)}`);
     if (!r.ok) failures.push(`hide button: ${r.test} got ${JSON.stringify(r.got)}`);
+  }
+
+  for (const file of ['ages-search.html', 'ages-home.html']) {
+    const agePage = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    const { parsed, cards } = await checkAges(agePage, file);
+    if (file === 'ages-search.html') {
+      console.log('\nageInDays');
+      AGE_CASES.forEach(([text, expected], i) => {
+        checks++;
+        const ok = parsed[i] === expected;
+        console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${JSON.stringify(text).padEnd(40)} ${parsed[i]}`);
+        if (!ok) failures.push(`ageInDays(${JSON.stringify(text)}) expected ${expected}, got ${parsed[i]}`);
+      });
+    }
+    console.log(`\n${file}  (30 days)`);
+    checks++;
+    if (!cards.length) failures.push(`${file}: no cards found`);
+    for (const c of cards) {
+      checks++;
+      const ok = c.got === c.expect;
+      console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${c.test.padEnd(20)} expect ${c.expect.padEnd(6)} got ${c.got}`);
+      if (!ok) failures.push(`${file}: ${c.test} expected ${c.expect}, got ${c.got}`);
+    }
   }
 
   await browser.close();

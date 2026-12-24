@@ -39,8 +39,10 @@ videos you hid, in your browser.
 **Limits:** the recency filter reads YouTube's English date text ("3d ago",
 "2 weeks ago"), so it only works with YouTube set to English. Ages come from YouTube's
 rounded text, such as "5y ago" or "3 weeks ago", so the filter is
-approximate for older videos. Cards with no
-date, such as live streams and Shorts shelves, are always left alone.
+approximate for older videos. Past live streams and premieres ("Streamed 4y
+ago") are filtered like any other video. Only streams that are live now and
+items with no date, such as upcoming videos and Shorts shelves, are always
+shown.
 
 ## Alternatives
 
@@ -70,7 +72,7 @@ Click the extension icon to open the popup:
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Card min width (px) | Lower values pack more columns per row (grid uses `auto-fill`, so column count adapts to window width automatically). | `320` |
-| Hide videos older than (days) | Applies on both search results and the homepage. `0` shows every result regardless of age. Any positive number hides results whose parsed age exceeds it. Results with no parsable relative-time text (e.g. live streams, homepage shorts-shelf cards) are left alone. | `0` (off) |
+| Hide videos older than (days) | Applies on both search results and the homepage. `0` shows every result regardless of age. Any positive number hides results whose parsed age exceeds it. Past streams and premieres ("Streamed 4y ago") count too. Only streams live now and undated items (e.g. upcoming videos, homepage shorts-shelf cards) are always shown. | `0` (off) |
 
 Changes take effect immediately after **Save** — the content script
 listens for `chrome.storage.onChanged` and re-applies both settings live,
@@ -84,7 +86,7 @@ no tab reload needed.
   default side-by-side list rows. Search-results-only — the homepage
   already uses a grid layout natively.
 - **Recency filter.** Parses YouTube's relative-time text ("3 days ago",
-  "1h ago", "3y ago", etc.) on each video card and hides anything older
+  "1h ago", "Streamed 3y ago", etc.) on each video card and hides anything older
   than a configured number of days. Runs on both search results
   (`ytd-video-renderer` / `span.inline-metadata-item`, the legacy
   metadata markup) and the homepage (`ytd-rich-item-renderer` /
