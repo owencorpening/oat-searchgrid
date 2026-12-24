@@ -21,6 +21,9 @@ A free Chrome extension for YouTube:
 - **Newest first.** Set **Order** in the popup to sort the search results
   loaded so far by the age YouTube shows. More results are sorted in as they
   load. Off by default, which keeps YouTube's own order.
+- **Hide Shorts, or suggestion shelves.** Two checkboxes in the popup remove
+  Shorts and rows such as "People also watched" from search results, so the
+  grid isn't broken up. Both are off by default.
 - **Hide a video.** Hover a video's title area and click **Hide** to drop
   it from search results and the home page. The popup shows how many are
   hidden and has **Unhide all**. Your hide list stays on this computer;
@@ -29,7 +32,7 @@ A free Chrome extension for YouTube:
   as usual; the recency filter then hides anything older than your limit
   from what's left.
 
-The card width, the age limit and the order are all in the toolbar popup, where they
+The card width, the age limit, the order and the two checkboxes are all in the toolbar popup, where they
 apply as soon as you press **Save**. The row and the popup share one age
 limit.
 
@@ -39,7 +42,7 @@ limit.
 - Privacy policy: <https://owensappliedthinking.com/tools/search-grid/privacy/>
 
 **Privacy in one line:** it collects nothing, sends nothing anywhere, and
-asks only for permission to save its own three settings and the list of
+asks only for permission to save its own settings and the list of
 videos you hid, in your browser.
 
 **Limits:** the recency filter works on the results YouTube has loaded. It
@@ -60,6 +63,13 @@ playlists, shelves, ads) goes after the dated videos. When more results load,
 newer ones go in above that group, so you may need to scroll back up to see
 them; the card you're looking at stays where it is. Only what you see changes:
 the Tab key and screen readers still follow YouTube's order.
+
+The two checkboxes only affect search results, not the home page. **Hide
+Shorts** goes by links: an item whose video links are all Shorts is hidden, so
+a normal video with "shorts" in its title stays. With it on, YouTube's own
+Shorts filter shows nothing. **Hide suggestion shelves** hides every other row
+YouTube adds among the results, whatever its title, so a row such as a
+channel's latest videos goes too. Ads are not touched.
 
 ## Alternatives
 
@@ -91,6 +101,8 @@ Click the extension icon to open the popup:
 | Card min width (px) | Lower values pack more columns per row (grid uses `auto-fill`, so column count adapts to window width automatically). | `320` |
 | Hide videos older than | Any, Hour, Day, Week, Month (30 days), Year (365 days), or Custom with a number of days. The same setting as the row above search results, where one click applies it with no Save. Applies on both search results and the homepage. Past streams and premieres ("Streamed 4y ago") count too. Only streams live now and undated items (e.g. upcoming videos, homepage shorts-shelf cards) are always shown. | Any (off) |
 | Order | YouTube's order, or Newest first: sorts the search results loaded so far by YouTube's rounded ages. Search results only; the home page keeps its order. | YouTube's order |
+| Hide Shorts | Removes Shorts shelves and single Shorts from search results. | Off |
+| Hide suggestion shelves | Removes rows such as "People also watched" from search results. | Off |
 
 Changes take effect immediately after **Save** — the content script
 listens for `chrome.storage.onChanged` and re-applies the settings live,
@@ -120,6 +132,10 @@ no tab reload needed.
   back its order exactly. All results sort together where the sections share
   one grid; in the per-section fallback each section is sorted on its own.
   A shelf, ad or playlist never counts as a dated video, even with one inside.
+- **Hide Shorts and suggestion shelves.** `content.js` puts a class on the page
+  root for each setting, and rules in `grid.css` do the hiding. They look at an
+  item's links (`/shorts/` or `/watch`), not its title, so they work in any
+  language. Items they hide aren't counted in the age row's "N hidden".
 - **Age row.** `content.js` puts one row element just above the results
   list and moves it back into place after in-app navigation, so there is
   never a second one. The count covers results hidden for their age, not
@@ -262,6 +278,9 @@ mistaken for an oversight later.
 - Unreleased: age presets in a row above the search results, with a hidden
   count and Show/Hide. Ages are compared in minutes, so an Hour limit works.
   The popup's days box became the same list of presets plus Custom.
+  Hide Shorts and Hide suggestion shelves, checked on live signed-out
+  searches (2026-12-24) for the shelves. Single Shorts results and
+  `ytd-reel-shelf-renderer` weren't seen live, only in the fixtures.
   An Order setting, Newest first, sorts the loaded search results by age.
   Checked on one live signed-out search (2026-12-24) as well as the fixtures.
 

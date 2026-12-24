@@ -1,0 +1,49 @@
+<!doctype html>
+<!--
+  Search results for the "Hide Shorts" and "Hide suggestion shelves" settings.
+  data-kind says which setting should hide an item: shorts, shelf, or keep.
+  The Shorts grid-shelf-view-model and the ytd-shelf-renderer of videos follow
+  what signed-out YouTube served on 2026-12-24 (a Shorts shelf holds only
+  /shorts/ links, a suggestion shelf holds /watch links), cut down to the parts
+  that matter. The rest were written by hand and not seen live:
+  ytd-reel-shelf-renderer, the shelves that mix or swap contents, the card
+  list, and the single Shorts results.
+-->
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    html, body { margin: 0; }
+    ytd-search { display: block; width: 1000px; }
+    ytd-section-list-renderer, ytd-item-section-renderer { display: block; }
+    #contents.ytd-item-section-renderer > * { display: block; height: 100px; background: #ddd; }
+    #contents.ytd-item-section-renderer > [data-empty] { height: 0; }
+  </style>
+</head>
+<body>
+  <ytd-search><ytd-section-list-renderer><div id="contents">
+    <ytd-item-section-renderer><div id="contents" class="ytd-item-section-renderer">
+      <ytd-video-renderer data-test="video-1" data-kind="keep"><a id="thumbnail" href="/watch?v=VIDEO000001"></a><a id="video-title" href="/watch?v=VIDEO000001">Cup final</a><span class="inline-metadata-item">2d ago</span></ytd-video-renderer>
+      <grid-shelf-view-model data-test="grid-shelf-shorts" data-kind="shorts"><h2>Shorts</h2><ytm-shorts-lockup-view-model-v2><a href="/shorts/SHORT000001">a</a></ytm-shorts-lockup-view-model-v2><ytm-shorts-lockup-view-model-v2><a href="/shorts/SHORT000002">b</a></ytm-shorts-lockup-view-model-v2></grid-shelf-view-model>
+      <ytd-video-renderer data-test="video-named-shorts" data-kind="keep"><a id="thumbnail" href="/watch?v=VIDEO000002"></a><a id="video-title" href="/watch?v=VIDEO000002">Best #shorts of 2026, /shorts/ explained</a><span class="inline-metadata-item">3y ago</span></ytd-video-renderer>
+      <ytd-video-renderer data-test="video-with-chapters" data-kind="keep"><a id="thumbnail" href="/watch?v=VIDEO000003"></a><a id="video-title" href="/watch?v=VIDEO000003">Full match</a><span class="inline-metadata-item">1d ago</span>
+        <ytd-expandable-metadata-renderer><ytd-horizontal-card-list-renderer data-inner><ytd-macro-markers-list-item-renderer><a href="/watch?v=VIDEO000003&amp;t=60s">First half</a></ytd-macro-markers-list-item-renderer></ytd-horizontal-card-list-renderer></ytd-expandable-metadata-renderer></ytd-video-renderer>
+      <ytd-video-renderer data-test="video-linking-a-short" data-kind="keep"><a id="thumbnail" href="/watch?v=VIDEO000004"></a><a id="video-title" href="/watch?v=VIDEO000004">Goal, long version</a><a href="/shorts/SHORT000003">short version</a><span class="inline-metadata-item">4d ago</span></ytd-video-renderer>
+      <ytd-reel-shelf-renderer data-test="reel-shelf" data-kind="shorts"><span id="title">Shorts</span><ytd-reel-item-renderer><a href="/shorts/SHORT000004">c</a></ytd-reel-item-renderer></ytd-reel-shelf-renderer>
+      <ytd-shelf-renderer data-test="shelf-suggestions" data-kind="shelf"><span id="title">People also watched</span><ytd-video-renderer data-inner><a href="/watch?v=VIDEO000005">d</a><span class="inline-metadata-item">5y ago</span></ytd-video-renderer></ytd-shelf-renderer>
+      <ytd-shelf-renderer data-test="shelf-suggestions-es" data-kind="shelf"><span id="title">También han visto</span><ytd-grid-video-renderer><a href="/watch?v=VIDEO000006">e</a></ytd-grid-video-renderer></ytd-shelf-renderer>
+      <ytd-shelf-renderer data-test="shelf-of-shorts" data-kind="shorts"><span id="title">Vídeos cortos</span><ytd-reel-item-renderer><a href="/shorts/SHORT000005">f</a></ytd-reel-item-renderer></ytd-shelf-renderer>
+      <grid-shelf-view-model data-test="grid-shelf-videos" data-kind="shelf"><h2>More to explore</h2><yt-lockup-view-model data-inner><a href="/watch?v=VIDEO000007">g</a></yt-lockup-view-model></grid-shelf-view-model>
+      <ytd-horizontal-card-list-renderer data-test="search-suggestions" data-kind="shelf"><a href="/results?search_query=x">People also search for</a></ytd-horizontal-card-list-renderer>
+      <ytd-video-renderer data-test="single-short" data-kind="shorts"><a id="thumbnail" href="/shorts/SHORT000006"></a><a id="video-title" href="/shorts/SHORT000006">Trick shot</a><span class="inline-metadata-item">2y ago</span></ytd-video-renderer>
+      <yt-lockup-view-model data-test="single-short-lockup" data-kind="shorts"><a href="https://www.youtube.com/shorts/SHORT000007">Another trick</a></yt-lockup-view-model>
+      <x-wrapper data-test="wrapped-short" data-kind="shorts"><ytd-video-renderer data-inner><a href="/shorts/SHORT000008">Wrapped</a></ytd-video-renderer></x-wrapper>
+      <yt-lockup-view-model data-test="playlist" data-kind="keep"><yt-collections-stack></yt-collections-stack><a href="/watch?v=VIDEO000008&amp;list=PL1">Drills, 22 videos</a></yt-lockup-view-model>
+      <ytd-channel-renderer data-test="channel" data-kind="keep"><a href="/@club">The club</a><a href="/@club/shorts/">Shorts</a></ytd-channel-renderer>
+      <ytd-ad-slot-renderer data-test="ad" data-kind="keep"><a href="/shorts/SHORT000009">Sponsored</a></ytd-ad-slot-renderer>
+      <ytd-ad-slot-renderer data-test="empty-ad" data-kind="empty" data-empty></ytd-ad-slot-renderer>
+      <ytd-video-renderer data-test="video-last" data-kind="keep"><a id="thumbnail" href="/watch?v=VIDEO000009"></a><a id="video-title" href="/watch?v=VIDEO000009">Highlights</a><span class="inline-metadata-item">5d ago</span></ytd-video-renderer>
+    </div></ytd-item-section-renderer>
+  </div></ytd-section-list-renderer></ytd-search>
+</body>
+</html>

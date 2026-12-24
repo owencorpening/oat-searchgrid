@@ -7,6 +7,8 @@
   h3 { margin: 0 0 8px; font-size: 14px; }
   label { display: block; margin-top: 10px; font-size: 13px; }
   input, select { width: 100%; box-sizing: border-box; padding: 4px; margin-top: 4px; }
+  label.check { display: flex; align-items: center; gap: 6px; }
+  label.check input { width: auto; margin: 0; }
   button { margin-top: 14px; width: 100%; padding: 6px; cursor: pointer; }
   .hint { font-size: 11px; color: #666; margin-top: 2px; }
   #status { font-size: 11px; color: #2a7a2a; height: 14px; margin-top: 6px; }
@@ -47,6 +49,10 @@
     </select>
   </label>
   <div class="hint">Sorts the search results loaded so far, by YouTube's rounded ages.</div>
+
+  <label class="check"><input type="checkbox" id="hideShorts"> Hide Shorts</label>
+  <label class="check"><input type="checkbox" id="hideShelves"> Hide suggestion shelves</label>
+  <div class="hint">In search results. Shelves are rows such as "People also watched".</div>
 
   <button id="save">Save</button>
   <div id="status"></div>

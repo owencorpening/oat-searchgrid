@@ -353,10 +353,15 @@ async function checkAgeRow(browser) {
   }
   page = await popup({ maxAgeDays: 45, cardWidth: 260 });
   await page.click('#save');
-  check('popup: Save keeps a custom age', await page.evaluate(() => window.saved), { maxAgeDays: 45, cardWidth: 260, order: 'youtube' });
+  check('popup: Save keeps a custom age', await page.evaluate(() => window.saved), { maxAgeDays: 45, cardWidth: 260, order: 'youtube', hideShorts: false, hideShelves: false });
   await page.selectOption('#order', { label: 'Newest first' });
   await page.click('#save');
   check('popup: Newest first', await page.evaluate(() => window.saved.order), 'newest');
+  await page.check('#hideShorts');
+  await page.click('#save');
+  check('popup: Hide Shorts', await page.evaluate(() => [window.saved.hideShorts, window.saved.hideShelves]), [true, false]);
+  check('popup shows saved checkboxes', await (await popup({ hideShelves: true })).evaluate(() =>
+    [document.getElementById('hideShorts').checked, document.getElementById('hideShelves').checked]), [false, true]);
   check('popup shows a saved order', await (await popup({ order: 'newest' })).evaluate(() => document.getElementById('order').value), 'newest');
   await page.selectOption('#agePreset', 'custom');
   await page.fill('#maxAgeDays', '12');
@@ -504,6 +509,93 @@ async function checkOrder(browser) {
   return results;
 }
 
+// Hide Shorts and Hide suggestion shelves, on fixtures/shelves.html.
+async function checkKinds(browser) {
+  const results = [];
+  const check = (test, got, expect) => results.push({
+    test, ok: JSON.stringify(got) === JSON.stringify(expect), got: JSON.stringify(got), expect: JSON.stringify(expect) });
+  const html = fs.readFileSync(path.join(__dirname, 'fixtures', 'shelves.html'), 'utf8');
+  const open = async (sync, body = html) => {
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    await loadWithContentScript(page, ROW_URL, body, { cardWidth: 200, ...sync });
+    return page;
+  };
+  const set = (page, sync) => page.evaluate((s) => chrome.storage.sync.set(s), sync);
+  const boxes = (page) => page.evaluate(() => [...document.querySelectorAll('[data-test], [data-inner]')].map((el) => {
+    const r = el.getBoundingClientRect();
+    return [el.dataset.test || 'inner', r.left, r.top, r.width, r.height];
+  }));
+  const hidden = (page) => page.evaluate(() => [...document.querySelectorAll('[data-test]')]
+    .filter((el) => getComputedStyle(el).display === 'none').map((el) => el.dataset.test));
+  const kinds = [...html.matchAll(/data-test="([^"]+)" data-kind="([^"]+)"/g)].map((m) => ({ name: m[1], kind: m[2] }));
+  const of = (...want) => kinds.filter((k) => want.includes(k.kind)).map((k) => k.name);
+  // Rows of the grid, top to bottom, as gaps between one row's end and the next's start.
+  const gaps = (page) => page.evaluate(() => {
+    const rows = new Map();
+    document.querySelectorAll('[data-test]').forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.height) rows.set(r.top, r.bottom);
+    });
+    const list = [...rows].sort((a, b) => a[0] - b[0]);
+    return [...new Set(list.slice(1).map(([top], i) => Math.round(top - list[i][1])))];
+  });
+
+  check('fixture has every kind', [of('shorts').length, of('shelf').length, of('keep').length], [6, 4, 8]);
+  const page = await open({});
+  const before = await boxes(page);
+  check('both off by default', await hidden(page), []);
+  for (const [name, sync, expect] of [
+    ['Shorts', { hideShorts: true, hideShelves: false }, of('shorts')],
+    ['shelves', { hideShorts: false, hideShelves: true }, of('shelf')],
+    ['both', { hideShorts: true, hideShelves: true }, of('shorts', 'shelf')],
+  ]) {
+    await set(page, sync);
+    check(`hide ${name}`, await hidden(page), expect);
+    check(`hide ${name}: no empty bands`, await gaps(page), [16]);
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `hide-${name}.png`) });
+  }
+  check('hide both: the videos and the playlist fill the first rows', await page.evaluate(() => {
+    const tops = [...document.querySelectorAll('[data-kind="keep"]')].filter((el) => !/channel|ad/i.test(el.dataset.test)).map((el) => el.getBoundingClientRect());
+    return [new Set(tops.map((r) => r.top)).size, tops.filter((r) => r.top === tops[0].top).length];
+  }), [2, 4]);
+  check('chapter row stays', await page.evaluate(() => getComputedStyle(
+    document.querySelector('[data-test="video-with-chapters"] ytd-horizontal-card-list-renderer')).display !== 'none'), true);
+  await set(page, { hideShorts: false, hideShelves: false });
+  check('off again: the same layout', await boxes(page), before);
+  check('saved settings are used on load', await hidden(await open({ hideShorts: true, hideShelves: true })), of('shorts', 'shelf'));
+
+  // The age row's count. Month hides video-named-shorts (3y); the shelf (5y) and
+  // the single Short (2y) are old too, but are already gone.
+  const count = (p) => p.evaluate(() => document.querySelector('.yt-grid-age-count').textContent);
+  const aged = await open({ maxAgeDays: 30 });
+  check('age count with both off', await count(aged), '3 hidden');
+  await set(aged, { hideShorts: true });
+  check('age count leaves out hidden Shorts', await count(aged), '2 hidden');
+  await set(aged, { hideShelves: true });
+  check('age count leaves out hidden shelves', await count(aged), '1 hidden');
+  await aged.getByRole('button', { name: 'Show hidden videos' }).click();
+  check('Show brings back old videos, not Shorts or shelves', await hidden(aged), of('shorts', 'shelf'));
+
+  // Results that load later, with Newest first on as well.
+  await set(aged, { order: 'newest' });
+  await aged.evaluate(() => {
+    const more = document.querySelector('[data-test="grid-shelf-shorts"]').cloneNode(true);
+    more.dataset.test = 'late-shelf';
+    document.querySelector('#contents.ytd-item-section-renderer').append(more);
+  });
+  check('a shelf that loads later is hidden', (await hidden(aged)).includes('late-shelf'), true);
+
+  const alone = await open({ hideShorts: true, hideShelves: true }, html.replace(/ytd-section-list-renderer/g, 'x-list'));
+  check('per-section grid', await hidden(alone), of('shorts', 'shelf'));
+
+  const home = fs.readFileSync(path.join(__dirname, 'fixtures', 'ages-home.html'), 'utf8')
+    .replace('</body>', '<ytd-rich-item-renderer data-test="home-short"><a href="/shorts/SHORT000010">s</a></ytd-rich-item-renderer></body>');
+  const homes = [];
+  for (const on of [false, true]) homes.push(await boxes(await open({ hideShorts: on, hideShelves: on }, home)));
+  check('home page unchanged', [homes[0].length > 0, homes[1]], [true, homes[0]]);
+  return results;
+}
+
 async function main() {
   const { chromium } = resolvePlaywright();
   const browser = await chromium.launch({ headless: true, executablePath: CHROME });
@@ -590,6 +682,13 @@ async function main() {
     checks++;
     console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
     if (!r.ok) failures.push(`newest first: ${r.test}: expected ${r.expect}, got ${r.got}`);
+  }
+
+  console.log('\nhide Shorts and shelves');
+  for (const r of await checkKinds(browser)) {
+    checks++;
+    console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
+    if (!r.ok) failures.push(`hide Shorts and shelves: ${r.test}: expected ${r.expect}, got ${r.got}`);
   }
 
   await browser.close();

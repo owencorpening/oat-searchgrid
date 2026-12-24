@@ -1,6 +1,6 @@
 // maxAgeDays: 0 = filter off. A fraction is allowed: the Hour preset is 1/24.
 // order: 'youtube' or 'newest'.
-const DEFAULTS = { cardWidth: 320, maxAgeDays: 0, order: 'youtube' };
+const DEFAULTS = { cardWidth: 320, maxAgeDays: 0, order: 'youtube', hideShorts: false, hideShelves: false };
 
 // The age row's choices, in minutes. popup.html lists the same ones.
 const AGE_PRESETS = [
@@ -123,6 +123,7 @@ function applyAgeFilter() {
   const limit = limitInMinutes(settings.maxAgeDays);
   const oldCells = new Set();
   const ages = new Map(); // grid cell -> age, for applyOrder
+  const removed = applyKinds();
   document.querySelectorAll('ytd-video-renderer, ytd-rich-item-renderer, ytd-search yt-lockup-view-model').forEach((renderer) => {
     const id = videoIdFor(renderer);
     if (id !== null) ensureHideButton(renderer);
@@ -145,13 +146,25 @@ function applyAgeFilter() {
     const tooOld = isTooOld(age, limit);
     const onSearch = renderer.closest('ytd-search') !== null;
     if (onSearch) {
-      if (tooOld) oldCells.add(cell);
+      if (tooOld && !removed.has(cell)) oldCells.add(cell);
       else oldCells.delete(cell);
     }
     cell.style.display = tooOld && !(onSearch && showOld) ? 'none' : '';
   });
   applyOrder(ages);
   return oldCells.size;
+}
+
+// Hide Shorts, and Hide suggestion shelves. The classes turn on the rules in
+// grid.css, which decide what is hidden. Returns the grid cells those rules hide
+// (they carry --yt-grid-removed), so the age row doesn't count them.
+function applyKinds() {
+  const root = document.documentElement;
+  root.classList.toggle('yt-grid-no-shorts', settings.hideShorts === true);
+  root.classList.toggle('yt-grid-no-shelves', settings.hideShelves === true);
+  if (!settings.hideShorts && !settings.hideShelves) return new Set();
+  return new Set([...document.querySelectorAll(SEARCH_GRID + ' > *')].filter((cell) =>
+    getComputedStyle(cell).getPropertyValue('--yt-grid-removed').trim() === '1'));
 }
 
 // Newest first. Each dated video's CSS "order" is its age in minutes, so the
@@ -334,6 +347,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'sync') return;
   if (changes.cardWidth) settings.cardWidth = changes.cardWidth.newValue;
   if (changes.order) settings.order = changes.order.newValue;
+  if (changes.hideShorts) settings.hideShorts = changes.hideShorts.newValue;
+  if (changes.hideShelves) settings.hideShelves = changes.hideShelves.newValue;
   if (changes.maxAgeDays && changes.maxAgeDays.newValue !== settings.maxAgeDays) {
     settings.maxAgeDays = changes.maxAgeDays.newValue;
     showOld = false;
