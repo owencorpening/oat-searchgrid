@@ -598,7 +598,13 @@ async function checkKinds(browser) {
 
 async function main() {
   const { chromium } = resolvePlaywright();
-  const browser = await chromium.launch({ headless: true, executablePath: CHROME });
+  const launch = () => chromium.launch({ headless: true, executablePath: CHROME });
+  // Each big group gets its own browser, closed after, so its many pages don't pile up in memory.
+  const alone = async (group) => {
+    const own = await launch();
+    try { return await group(own); } finally { await own.close(); }
+  };
+  const browser = await launch();
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
 
   const failures = [];
@@ -671,21 +677,21 @@ async function main() {
   }
 
   console.log('\nage row and popup');
-  for (const r of await checkAgeRow(browser)) {
+  for (const r of await alone(checkAgeRow)) {
     checks++;
     console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
     if (!r.ok) failures.push(`age row: ${r.test}: expected ${r.expect}, got ${r.got}`);
   }
 
   console.log('\nnewest first');
-  for (const r of await checkOrder(browser)) {
+  for (const r of await alone(checkOrder)) {
     checks++;
     console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
     if (!r.ok) failures.push(`newest first: ${r.test}: expected ${r.expect}, got ${r.got}`);
   }
 
   console.log('\nhide Shorts and shelves');
-  for (const r of await checkKinds(browser)) {
+  for (const r of await alone(checkKinds)) {
     checks++;
     console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
     if (!r.ok) failures.push(`hide Shorts and shelves: ${r.test}: expected ${r.expect}, got ${r.got}`);

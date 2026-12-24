@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "test": "node test/grid.test.mjs",
+    "test:release": "test/release.test.sh",
     "package": "scripts/package.sh"
   },
   "comment": "test needs Chrome at /usr/bin/google-chrome (or $CHROME_PATH) and playwright-core (install with `npm i -D playwright-core`, or it falls back to the copy bundled with a global @playwright/mcp)."
