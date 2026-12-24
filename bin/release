@@ -1,0 +1,309 @@
+#!/usr/bin/env bash
+# Prepares a release of Search Grid, up to the parts only Owen can do.
+#
+#   bin/release 1.4.0            test, package, merge the version bump, print Your steps
+#   bin/release --dry-run 1.4.0  the same, but nothing is committed, pushed or merged
+#
+# It never pushes a tag and never uploads to a store. README, "Releasing".
+set -euo pipefail
+
+# ============================= THIS REPO =============================
+NAME="Search Grid"
+BASE=main
+SIZE_LIMIT=60000 # bytes; the 1.3.1 package was about 21,000
+LISTING=store/listing.md
+ITEM=ljghjhddjnnnjmaakpimcbidjckddgdf
+DASHBOARD=https://chrome.google.com/webstore/devconsole
+
+# Every place the version lives: "file version", one per line.
+versions() {
+  local f
+  for f in manifest.json package.json; do echo "$f $(json_version < "$f")"; done
+}
+json_version() { sed -n 's/^  "version": *"\([^"]*\)".*/\1/p' | head -1; }
+
+bump() {
+  local f
+  for f in manifest.json package.json; do
+    sed -i "s/^  \"version\": *\"[^\"]*\"/  \"version\": \"$VERSION\"/" "$f"
+  done
+}
+
+checks() {
+  local chrome=${CHROME_PATH:-/usr/bin/google-chrome}
+  [ -x "$chrome" ] || die "The tests need Chrome, and there is none at $chrome. Install it, or set CHROME_PATH."
+  run "npm test" npm test # says so itself if playwright-core is missing
+}
+
+package() {
+  run "scripts/package.sh" scripts/package.sh
+  PACKAGE=dist/search-grid-$VERSION.zip
+  local want have named f
+  # Wanted: what scripts/package.sh lists, as far as git has it.
+  # shellcheck disable=SC2046
+  want=$(git ls-files -- $(sed -n 's/^zip .*"\$out" //p' scripts/package.sh) | sort)
+  have=$(unzip -Z1 "$PACKAGE" | grep -v '/$' | sort)
+  same_files "$want" "$have"
+  # Every file that manifest.json and popup.html load must be in it.
+  named=$(node -e '
+    const fs = require("fs"), m = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
+    const out = new Set(["manifest.json"]);
+    (function walk(v) { if (typeof v === "string") { if (/^[\w./-]+\.(js|css|html|png|svg|json)$/.test(v)) out.add(v); } else if (v && typeof v === "object") Object.values(v).forEach(walk); })(m);
+    for (const h of [...out].filter((f) => f.endsWith(".html"))) for (const [, f] of fs.readFileSync(h, "utf8").matchAll(/(?:src|href)="([\w./-]+\.(?:js|css|png))"/g)) out.add(f);
+    console.log([...out].join("\n"));')
+  for f in $named; do grep -qxF "$f" <<< "$have" || die "The package is missing $f, which the extension loads. Add it to scripts/package.sh."; done
+  [ "$(unzip -p "$PACKAGE" manifest.json | json_version)" = "$VERSION" ] || die "The manifest inside the package doesn't say $VERSION."
+}
+
+# The permissions a manifest on stdin asks users for, one per line.
+permissions() {
+  node -e 'const m = JSON.parse(require("fs").readFileSync(0, "utf8"));
+    console.log([...(m.permissions || []), ...(m.host_permissions || []), ...(m.content_scripts || []).flatMap((c) => c.matches)].sort().join("\n"))'
+}
+
+your_steps() {
+  local now new
+  now=$(permissions < manifest.json)
+  if [ -n "$LAST_TAG" ]; then
+    new=$(comm -13 <(git show "$LAST_TAG:manifest.json" | permissions) <(echo "$now") | paste -sd' ')
+    [ -z "$new" ] || printf 'FIRST: this version asks for a new permission: %s\nChrome turns the extension off for each user until they accept it.\n\n' "$new"
+  else
+    cat <<EOF
+FIRST: this repo has no release tags, so this script can't tell which version is
+in the store or what changed since. Check the version on the dashboard, and look
+over every field below. If the store version asks for less than this, Chrome
+will ask users to accept it: $(paste -sd' ' <<< "$now")
+
+EOF
+  fi
+  cat <<EOF
+1. Tag the release. No workflow runs on it; it marks what you uploaded.
+
+   git tag v$VERSION $COMMIT && git push origin v$VERSION
+
+2. Open the Chrome Web Store dashboard and choose the existing item. Never
+   "New item".
+
+   $DASHBOARD
+   Item: $ITEM
+
+3. Package tab: "Upload new package", and choose
+
+   $ROOT/$PACKAGE
+
+4. Store listing tab. The name and summary come from the manifest and can't be
+   pasted. Paste the rest only where it changed:
+
+$(field "Store listing tab" "Description")
+$(field "Store listing tab" "Category")
+$(field "Store listing tab" "Language")
+
+   Graphics, on the same tab:
+
+$(field "Graphics" "")
+
+5. Privacy practices tab:
+
+$(field "Privacy practices tab" "Single purpose")
+$(field "Privacy practices tab" "Permission justification: storage")
+$(field "Privacy practices tab" "Host permission justification: https://www.youtube.com/*")
+$(field "Privacy practices tab" "Remote code")
+$(field "Privacy practices tab" "Data usage")
+$(field "Privacy practices tab" "Privacy policy URL")
+
+6. Distribution tab:
+
+$(field "Distribution tab" "")
+
+7. "Submit for review". When it's live, check the version on
+   https://chromewebstore.google.com/detail/$ITEM
+EOF
+}
+
+# ============== THE SAME IN EVERY OAT REPO, BELOW THIS LINE ==============
+say() { printf '%s\n' "$*"; }
+step() { printf '\n== %s\n' "$*"; }
+die() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
+
+# Runs a command quietly; on failure, shows everything it printed.
+run() {
+  local what=$1; shift
+  if "$@" > "$TMP/out" 2>&1; then say "   ok: $what"
+  else cat "$TMP/out" >&2; die "$what failed. Its output is above."; fi
+}
+
+same_files() { # wanted, found: sorted lists
+  local extra missing
+  extra=$(comm -13 <(echo "$1") <(echo "$2")); missing=$(comm -23 <(echo "$1") <(echo "$2"))
+  [ -z "$extra" ] || die "The package has files it shouldn't: $(paste -sd' ' <<< "$extra")"
+  [ -z "$missing" ] || die "The package is missing: $(paste -sd' ' <<< "$missing")"
+}
+
+# field "Section" "Field": the text under **Field** in that "## " section of the
+# listing, read now, indented to paste. An empty Field means the whole section.
+# Says whether it changed since the last tag, and notes a field that isn't there.
+field() {
+  local now old mark=""
+  now=$(listing_text "$1" "$2" < "$LISTING")
+  [ -n "$now" ] || { echo "\"${2:-$1}\"" >> "$TMP/missing"; return; }
+  if [ -n "$LAST_TAG" ]; then
+    old=$(git show "$LAST_TAG:$LISTING" 2>/dev/null | listing_text "$1" "$2")
+    if [ "$old" = "$now" ]; then mark=" (same as $LAST_TAG)"; else mark=" (CHANGED since $LAST_TAG)"; fi
+  fi
+  printf '   --- %s%s ---\n%s\n' "${2:-$1}" "$mark" "$now"
+}
+listing_text() {
+  awk -v section="## $1" -v name="**$2" '
+    /^## / { inside = ($0 == section); on = inside && name == "**"; next }
+    inside && name != "**" && /^\*\*/ { on = (index($0, name) == 1); if (on && match($0, /:\*\* /)) print substr($0, RSTART + 4); next }
+    on { print }' | sed -e '/./,$!d' | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}'
+}
+
+unreleased() { awk '/^## /{on = ($0 == "## Unreleased"); next} on' CHANGELOG.md; }
+move_unreleased() {
+  awk -v h="## $VERSION ($(date +%F))" '{print} $0 == "## Unreleased" {print ""; print h}' CHANGELOG.md > "$TMP/changelog"
+  cat "$TMP/changelog" > CHANGELOG.md
+}
+
+# Runs on every way out, Ctrl+C included. STATE says how far things got.
+finish() {
+  local code=$?
+  trap - EXIT INT TERM
+  set +e
+  if [ "$STATE" = edited ] || [ "$STATE" = branch ]; then
+    git reset -q; git checkout -q -- .
+    [ ${#NEW_FILES[@]} = 0 ] || git ls-files -o --exclude-standard -z -- "${NEW_FILES[@]}" | xargs -0r rm -f --
+  fi
+  case $STATE in
+    branch)
+      git switch -q "$BASE"; git branch -qD "$BRANCH"
+      if git ls-remote --exit-code --heads origin "$BRANCH" > /dev/null 2>&1; then
+        git push -q origin --delete "$BRANCH" || say "The branch $BRANCH is still on GitHub. Delete it: git push origin --delete $BRANCH"
+      fi ;;
+    pr) git switch -q "$BASE" ;;
+  esac
+  if [ $code != 0 ]; then
+    [ $code != 130 ] || printf '\nSTOPPED: interrupted.\n' >&2
+    case $STATE in
+      clean) say "Nothing was changed." ;;
+      edited | branch) say "The version and changelog edits are undone, and nothing was merged. You are on $BASE. Fix the problem and run the same command again." ;;
+      pr) say "The pull request is open and not merged by this script: $PR"
+        say "You are on $BASE. To go on: fix it there and merge it, then run bin/release $VERSION again for the package and Your steps."
+        say "To give up: gh pr close $PR --delete-branch" ;;
+      merged) say "The version bump is merged ($PR), but the script didn't finish. Run: git switch $BASE && git pull && bin/release $VERSION" ;;
+    esac >&2
+  fi
+  rm -rf "$TMP"
+  exit $code
+}
+
+usage() { say "Usage: bin/release [--dry-run] <new-version>   for example: bin/release 1.2.3"; }
+
+DRY=""; VERSION=""
+for a in "$@"; do
+  case $a in
+    --dry-run) DRY=1 ;;
+    -h | --help) usage; exit 0 ;;
+    -*) usage >&2; exit 2 ;;
+    *) [ -z "$VERSION" ] || { usage >&2; exit 2; }; VERSION=$a ;;
+  esac
+done
+[ -n "$VERSION" ] || { usage >&2; exit 2; }
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+ROOT=$PWD; TMP=$(mktemp -d); STATE=clean; BRANCH=release-$VERSION; PR=""; COMMIT=""; PACKAGE=""; NEW_FILES=()
+trap finish EXIT
+trap 'exit 130' INT TERM
+
+if ! declare -F version_ok > /dev/null; then
+  version_ok() { [[ $1 =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; }
+  lower() { [ "$1" != "$2" ] && [ "$(printf '%s\n' "$1" "$2" | sort -V | head -1)" = "$1" ]; }
+fi
+
+step "$NAME $VERSION${DRY:+ (dry run: nothing will be committed, pushed or merged)}"
+version_ok "$VERSION" || die "\"$VERSION\" isn't a version like 1.2.3 (no \"v\" in front)."
+[ "$(git branch --show-current)" = "$BASE" ] || die "You are on \"$(git branch --show-current)\". Releases are made from $BASE: git switch $BASE"
+[ -z "$(git status --porcelain)" ] || die "There are uncommitted changes. Commit or put them away first (git status)."
+[ -n "$DRY" ] || gh auth status > /dev/null 2>&1 || die "gh isn't signed in. Run: gh auth login"
+git pull -q --ff-only origin "$BASE" || die "Couldn't pull $BASE as a fast-forward. See the message above."
+git fetch -q --tags origin
+[ -z "$(git log --format=%h "origin/$BASE..HEAD")" ] || die "$BASE has commits that aren't on GitHub. Push them through a pull request first."
+
+CURRENT=$(versions | awk 'NR==1{print $NF}')
+[ "$(versions | awk '{print $NF}' | sort -u | wc -l)" = 1 ] || die "The versions don't agree: $(versions | paste -sd',')"
+! lower "$VERSION" "$CURRENT" || die "$VERSION is lower than the present version, $CURRENT."
+[ -z "$(git tag -l "v$VERSION")" ] || die "v$VERSION is already tagged, so it was released. Choose a higher version."
+! git ls-remote --exit-code --heads origin "$BRANCH" > /dev/null 2>&1 || die "The branch $BRANCH is already on GitHub, probably with an open pull request. Merge or close that first: gh pr list"
+LAST_TAG=$(git tag -l 'v[0-9]*' --merged HEAD | sort -V | tail -1)
+say "   now $CURRENT, last tag ${LAST_TAG:-none}"
+
+grep -qx '## Unreleased' CHANGELOG.md || die "CHANGELOG.md has no \"## Unreleased\" heading."
+PREPARED=""
+if grep -qE "^## ${VERSION//./\\.}( |\$)" CHANGELOG.md; then
+  [ -z "$(unreleased | tr -d '[:space:]')" ] || die "CHANGELOG.md already has a section for $VERSION, and more under Unreleased. Choose a higher version."
+  [ "$VERSION" = "$CURRENT" ] || die "CHANGELOG.md already has a section for $VERSION."
+  PREPARED=1; say "   the bump to $VERSION is already merged, so only the package and Your steps are left"
+else
+  [ -n "$(unreleased | tr -d '[:space:]')" ] || die "Nothing to release: \"Unreleased\" in CHANGELOG.md is empty."
+  step "Version and changelog"
+  STATE=edited
+  bump; move_unreleased
+  ! declare -F after_bump > /dev/null || after_bump
+  [ "$(versions | awk '{print $NF}' | sort -u)" = "$VERSION" ] || die "The bump missed a file: $(versions | paste -sd',')"
+  git diff --stat | sed 's/^/  /'
+fi
+
+step "Checks"
+checks
+
+step "Package"
+package
+SIZE=$(stat -c %s "$PACKAGE")
+[ "$SIZE" -le "$SIZE_LIMIT" ] || die "The package is $SIZE bytes, over the limit of $SIZE_LIMIT set in bin/release. Look inside it before you raise the limit."
+say "   $ROOT/$PACKAGE"
+say "   $SIZE bytes (limit $SIZE_LIMIT)"
+say "   SHA-256 $(sha256sum "$PACKAGE" | cut -d' ' -f1)"
+COMMIT="<merge commit>"; your_steps > "$TMP/steps"
+# Written now too, so a gap in the listing stops it before anything is merged.
+[ ! -s "$TMP/missing" ] || die "$LISTING has no $(paste -sd',' "$TMP/missing") any more, so that text can't be printed. Fix the listing, or the names in bin/release."
+
+if [ -n "$DRY" ]; then
+  step "DRY RUN: skipped the commit, push, pull request and merge"
+elif [ -n "$PREPARED" ]; then
+  COMMIT=$(git log -1 --format=%H -S"## $VERSION" -- CHANGELOG.md)
+  COMMIT=$(git rev-list --first-parent --ancestry-path "$COMMIT..HEAD" | tail -1 | grep . || echo "$COMMIT")
+else
+  step "Pull request"
+  git switch -q -c "$BRANCH"; STATE=branch
+  git add -u; [ ${#NEW_FILES[@]} = 0 ] || git add -- "${NEW_FILES[@]}"
+  run "commit" git commit -m "Version $VERSION"
+  run "push" git push -u origin "$BRANCH"
+  { say "Version $VERSION, prepared by \`bin/release\`. The checks passed and the package was built before this was opened."; say ""
+    awk -v v="## $VERSION " '/^## /{on = (index($0, v) == 1); next} on' CHANGELOG.md; } > "$TMP/body"
+  PR=$(gh pr create --base "$BASE" --head "$BRANCH" --title "Version $VERSION" --body-file "$TMP/body" | tail -1)
+  STATE=pr; say "   $PR"
+  if grep -qs pull_request .github/workflows/*.yml; then
+    say "   waiting for its checks${CHECKS_NOTE:+ ($CHECKS_NOTE)}"
+    for _ in $(seq 24); do ! gh pr checks "$PR" 2>&1 | grep -q 'no checks reported' || { sleep 5; continue; }; break; done
+    gh pr checks "$PR" --watch --fail-fast > "$TMP/out" 2>&1 || { cat "$TMP/out" >&2; die "A check failed, so nothing was merged."; }
+    say "   ok: checks"
+  fi
+  git switch -q "$BASE"
+  run "merge" gh pr merge "$PR" --merge
+  STATE=merged
+  COMMIT=$(gh pr view "$PR" --json mergeCommit -q .mergeCommit.oid)
+  git push -q origin --delete "$BRANCH" 2> /dev/null || true # GitHub may have deleted it already
+  run "pull" git pull --ff-only origin "$BASE"
+  git branch -qD "$BRANCH"
+fi
+[ -n "$DRY" ] || your_steps > "$TMP/steps"
+
+step "Your steps${DRY:+ (DRY RUN: $VERSION is not merged, so these wait)}"
+say ""; cat "$TMP/steps"
+STATE=done
+if [ -n "$DRY" ]; then
+  git reset -q; git checkout -q -- .
+  [ ${#NEW_FILES[@]} = 0 ] || git ls-files -o --exclude-standard -z -- "${NEW_FILES[@]}" | xargs -0r rm -f --
+  say ""; say "Dry run finished. The checkout is as it was; the package is still in ${PACKAGE%/*}/."
+  [ -z "$(git status --porcelain)" ] || { git status --short; say "But the files above changed while the checks ran."; }
+fi

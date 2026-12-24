@@ -172,18 +172,34 @@ on the home page and a watch page). The recency filter's selectors are
 deliberately broader, since it's meant to apply on the homepage too — see
 above.
 
-## Packaging for the Chrome Web Store
+## Releasing
 
 ```sh
-./scripts/package.sh
+bin/release --dry-run 1.4.0   # try it: nothing is committed, pushed or merged
+bin/release 1.4.0
 ```
 
-Writes `dist/search-grid-<version>.zip` holding only the files Chrome
-needs (manifest, scripts, CSS, popup, icons), with the version read from
-`manifest.json`. Upload that zip in the Chrome Web Store developer
-dashboard. Bump `version` in `manifest.json` before each upload; the store
-rejects a version it has already seen. Listing text lives in
-`store/listing.md`.
+Run it from a clean, up-to-date `main`. What it does:
+
+1. Raises the version in `manifest.json` and `package.json`, and moves the
+   "Unreleased" entries in [CHANGELOG.md](CHANGELOG.md) under the new version.
+2. Runs `npm test`.
+3. Builds `dist/search-grid-<version>.zip` with `scripts/package.sh` and checks
+   the files in it, its version and its size.
+4. Commits the bump on a branch, opens a pull request, merges it and pulls.
+5. Prints "Your steps", with the zip's path and each store field's text, read
+   from `store/listing.md`.
+
+If something fails or you press Ctrl+C, it undoes its edits and says where
+things stand. Run it again with the same version after the merge to get the zip
+and the steps once more.
+
+What stays with the owner: pushing the tag, and everything on the Chrome Web
+Store dashboard. The script never does either. The store rejects a version it
+has already seen.
+
+`npm run test:release` tests the script in temporary clones with a stand-in for
+GitHub. It isn't part of `npm test`, because the script runs that.
 
 ## Development history
 
@@ -275,7 +291,7 @@ mistaken for an oversight later.
   `chrome.storage.local`; the popup shows the count and has **Unhide all**.
   Cards with no parsable date are now always shown by the recency filter,
   so unhidden cards come back.
-- Unreleased: age presets in a row above the search results, with a hidden
+- After 1.3.1 (what users see is in [CHANGELOG.md](CHANGELOG.md)): age presets in a row above the search results, with a hidden
   count and Show/Hide. Ages are compared in minutes, so an Hour limit works.
   The popup's days box became the same list of presets plus Custom.
   Hide Shorts and Hide suggestion shelves, checked on live signed-out
