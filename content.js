@@ -54,8 +54,12 @@ function applyCardWidth(width) {
 // ago") this originally only matched — meaning the filter never matched
 // anything, on any page, ever. Full words kept too in case they show up
 // in some other context.
+// Finished live streams and premieres put one word in front ("Streamed 4y
+// ago", "Premiered 2y ago") and count the same. The match covers the whole
+// text, so upcoming ones ("Premieres ...", "Scheduled for ...") and titles
+// that merely contain these words are not read as an age.
 function ageInDays(text) {
-  const m = text.trim().match(/^(\d+)\s*(second|sec|s|minute|min|m|hour|hr|h|day|d|week|w|month|mo|year|y)s?\s+ago$/i);
+  const m = text.trim().match(/^(?:(?:streamed|premiered)\s+)?(\d+)\s*(second|sec|s|minute|min|m|hour|hr|h|day|d|week|w|month|mo|year|y)s?\s+ago$/i);
   if (!m) return null;
   const n = parseInt(m[1], 10);
   switch (m[2].toLowerCase()) {
@@ -91,7 +95,7 @@ function ageInDays(text) {
 // live against the real homepage DOM (2026-08-25). Shorts-shelf items on
 // the homepage carry a view count but no relative-time span at all; those
 // fall through the existing "no parsable date, leave it alone" path below,
-// same as live streams already did on search results.
+// same as streams that are live now and upcoming videos.
 function applyAgeFilter() {
   document.querySelectorAll('ytd-video-renderer, ytd-rich-item-renderer, ytd-search yt-lockup-view-model').forEach((renderer) => {
     const id = videoIdFor(renderer);

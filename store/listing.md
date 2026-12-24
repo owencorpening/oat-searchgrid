@@ -32,7 +32,7 @@ Privacy
 It collects nothing and sends nothing anywhere. Its only permission is to save its own data: its two settings, which Chrome may sync to your other computers if Chrome sync is on, and the list of videos you hid, which stays on this computer.
 
 Limits
-The recency filter reads YouTube's English date text ("3 days ago"), so it works when YouTube's language is English. Ages come from YouTube's rounded text, such as "5y ago" or "3 weeks ago", so the filter is approximate for older videos. Videos with no date, such as live streams and Shorts shelves, are always shown.
+The recency filter reads YouTube's English date text ("3 days ago"), so it works when YouTube's language is English. Ages come from YouTube's rounded text, such as "5y ago" or "3 weeks ago", so the filter is approximate for older videos. Past live streams and premieres are filtered by their date too. Only streams that are live now and items with no date, such as upcoming videos and Shorts shelves, are always shown.
 
 Free and open source (MIT): https://github.com/owencorpening/oat-searchgrid
 Support: https://owensappliedthinking.com/tools/search-grid/
