@@ -137,7 +137,7 @@ YouTube's own search box is a client-side route change
 (`history.pushState`), not a real browser navigation, and content scripts
 only ever inject on real navigations. `content.js` listens for YouTube's
 own `yt-navigate-finish` event (fired on `document` after every internal
-route change) and re-applies both settings — without it, the extension
+route change) and re-applies the settings — without it, the extension
 would only ever work on the very first full page load of a session and
 silently stop working on every subsequent in-app search until a manual
 reload.
