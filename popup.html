@@ -6,7 +6,7 @@
   body { font-family: system-ui, sans-serif; width: 240px; padding: 12px; }
   h3 { margin: 0 0 8px; font-size: 14px; }
   label { display: block; margin-top: 10px; font-size: 13px; }
-  input { width: 100%; box-sizing: border-box; padding: 4px; margin-top: 4px; }
+  input, select { width: 100%; box-sizing: border-box; padding: 4px; margin-top: 4px; }
   button { margin-top: 14px; width: 100%; padding: 6px; cursor: pointer; }
   .hint { font-size: 11px; color: #666; margin-top: 2px; }
   #status { font-size: 11px; color: #2a7a2a; height: 14px; margin-top: 6px; }
@@ -22,10 +22,23 @@
   </label>
   <div class="hint">Lower = more columns per row</div>
 
-  <label>Hide videos older than (days)
-    <input type="number" id="maxAgeDays" min="0" step="1">
+  <label>Hide videos older than
+    <select id="agePreset">
+      <option value="0">Any (show all ages)</option>
+      <option value="60">Hour</option>
+      <option value="1440">Day</option>
+      <option value="10080">Week</option>
+      <option value="43200">Month</option>
+      <option value="525600">Year</option>
+      <option value="custom">Custom</option>
+    </select>
   </label>
-  <div class="hint">0 = show all ages</div>
+  <div id="customAge" hidden>
+    <label>Days
+      <input type="number" id="maxAgeDays" min="1" step="1">
+    </label>
+  </div>
+  <div class="hint">Filters the results YouTube has loaded. Also in the row above search results.</div>
 
   <button id="save">Save</button>
   <div id="status"></div>

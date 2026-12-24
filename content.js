@@ -1,4 +1,15 @@
-const DEFAULTS = { cardWidth: 320, maxAgeDays: 0 }; // maxAgeDays: 0 = filter off
+// maxAgeDays: 0 = filter off. A fraction is allowed: the Hour preset is 1/24.
+const DEFAULTS = { cardWidth: 320, maxAgeDays: 0 };
+
+// The age row's choices, in minutes. popup.html lists the same ones.
+const AGE_PRESETS = [
+  { label: 'Any', minutes: 0 },
+  { label: 'Hour', minutes: 60 },
+  { label: 'Day', minutes: 1440 },
+  { label: 'Week', minutes: 7 * 1440 },
+  { label: 'Month', minutes: 30 * 1440 },
+  { label: 'Year', minutes: 365 * 1440 },
+];
 
 let settings = { ...DEFAULTS };
 
@@ -47,7 +58,7 @@ function applyCardWidth(width) {
   document.documentElement.style.setProperty('--yt-grid-card-width', width + 'px');
 }
 
-// Parses YouTube's relative-time text into an approximate age in days.
+// Parses YouTube's relative-time text into an approximate age in minutes.
 // Returns null if the text doesn't match. Confirmed live against real
 // search results (2026-08-25): YouTube renders abbreviated units ("1y
 // ago", "4mo ago", "22h ago", "4d ago"), not the full words ("1 year
@@ -58,31 +69,40 @@ function applyCardWidth(width) {
 // ago", "Premiered 2y ago") and count the same. The match covers the whole
 // text, so upcoming ones ("Premieres ...", "Scheduled for ...") and titles
 // that merely contain these words are not read as an age.
-function ageInDays(text) {
+function ageInMinutes(text) {
   const m = text.trim().match(/^(?:(?:streamed|premiered)\s+)?(\d+)\s*(second|sec|s|minute|min|m|hour|hr|h|day|d|week|w|month|mo|year|y)s?\s+ago$/i);
   if (!m) return null;
   const n = parseInt(m[1], 10);
   switch (m[2].toLowerCase()) {
     case 'second':
     case 'sec':
-    case 's':
+    case 's':   return 0;
     case 'minute':
     case 'min':
-    case 'm':
+    case 'm':   return n;
     case 'hour':
     case 'hr':
-    case 'h':
-      return 0;
+    case 'h':   return n * 60;
     case 'day':
-    case 'd':   return n;
+    case 'd':   return n * 1440;
     case 'week':
-    case 'w':   return n * 7;
+    case 'w':   return n * 7 * 1440;
     case 'month':
-    case 'mo':  return n * 30;
+    case 'mo':  return n * 30 * 1440;
     case 'year':
-    case 'y':   return n * 365;
+    case 'y':   return n * 365 * 1440;
   }
   return null;
+}
+
+// The saved setting in whole minutes. 0 means the filter is off, which is
+// also how a negative or unreadable value is treated.
+function limitInMinutes(maxAgeDays) {
+  return maxAgeDays > 0 ? Math.round(maxAgeDays * 1440) : 0;
+}
+
+function isTooOld(ageMinutes, limitMinutes) {
+  return ageMinutes !== null && limitMinutes > 0 && ageMinutes > limitMinutes;
 }
 
 // Search results may also come as yt-lockup-view-model (the newer
@@ -96,7 +116,11 @@ function ageInDays(text) {
 // the homepage carry a view count but no relative-time span at all; those
 // fall through the existing "no parsable date, leave it alone" path below,
 // same as streams that are live now and upcoming videos.
+// Returns how many results on the search page are older than the limit, whether
+// they are hidden now or shown again with the row's Show button.
 function applyAgeFilter() {
+  const limit = limitInMinutes(settings.maxAgeDays);
+  const oldCells = new Set();
   document.querySelectorAll('ytd-video-renderer, ytd-rich-item-renderer, ytd-search yt-lockup-view-model').forEach((renderer) => {
     const id = videoIdFor(renderer);
     if (id !== null) ensureHideButton(renderer);
@@ -109,14 +133,99 @@ function applyAgeFilter() {
     );
     let age = null;
     spans.forEach((span) => {
-      const a = ageInDays(span.textContent);
+      const a = ageInMinutes(span.textContent);
       if (a !== null) age = a;
     });
     // No parsable date: the age filter can't judge it, so show it. This also
     // brings back a card that was hidden by the Hide button and then unhidden.
-    const tooOld = age !== null && settings.maxAgeDays > 0 && age > settings.maxAgeDays;
-    gridCellFor(renderer).style.display = tooOld ? 'none' : '';
+    const tooOld = isTooOld(age, limit);
+    const cell = gridCellFor(renderer);
+    const onSearch = renderer.closest('ytd-search') !== null;
+    if (onSearch) {
+      if (tooOld) oldCells.add(cell);
+      else oldCells.delete(cell);
+    }
+    cell.style.display = tooOld && !(onSearch && showOld) ? 'none' : '';
   });
+  return oldCells.size;
+}
+
+// The age row above the search grid: the presets, then "N hidden" and a
+// Show/Hide button. It works on the results YouTube has loaded and never asks
+// for more. There is one row element, moved into place when needed, so in-app
+// navigation can't leave a second one behind.
+let showOld = false; // Show was pressed for the current search
+let ageRow = null;
+
+function setAge(minutes) {
+  showOld = false;
+  settings.maxAgeDays = minutes / 1440;
+  chrome.storage.sync.set({ maxAgeDays: settings.maxAgeDays });
+  applyAll();
+}
+
+function buildAgeRow() {
+  const row = document.createElement('div');
+  row.className = 'yt-grid-ages';
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', 'Hide videos older than');
+  row.title = 'Search Grid: hides older videos from the results YouTube has loaded. It doesn\'t fetch extra ones.';
+  AGE_PRESETS.forEach(({ label, minutes }) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'yt-grid-age';
+    btn.textContent = label;
+    btn.dataset.minutes = minutes;
+    btn.addEventListener('click', () => setAge(minutes));
+    row.appendChild(btn);
+  });
+  const custom = document.createElement('span');
+  custom.className = 'yt-grid-age yt-grid-age-custom';
+  const count = document.createElement('span');
+  count.className = 'yt-grid-age-count';
+  count.setAttribute('role', 'status');
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'yt-grid-age-toggle';
+  toggle.addEventListener('click', () => {
+    showOld = !showOld;
+    applyAll();
+  });
+  row.append(custom, count, toggle);
+  return row;
+}
+
+// Only touches the page when something changed: the observer below sees every
+// change made here, so an unconditional write would loop.
+function setText(el, text) {
+  if (el.textContent !== text) el.textContent = text;
+}
+
+function updateAgeRow(oldCount) {
+  const results = document.querySelector('ytd-search ytd-section-list-renderer') ||
+    document.querySelector(SEARCH_GRID);
+  if (!results) return;
+  if (!ageRow) ageRow = buildAgeRow();
+  if (ageRow.nextElementSibling !== results) results.before(ageRow);
+
+  const limit = limitInMinutes(settings.maxAgeDays);
+  let isPreset = false;
+  ageRow.querySelectorAll('button.yt-grid-age').forEach((btn) => {
+    const on = Number(btn.dataset.minutes) === limit;
+    if (on) isPreset = true;
+    btn.setAttribute('aria-pressed', String(on));
+  });
+  const custom = ageRow.querySelector('.yt-grid-age-custom');
+  custom.hidden = isPreset;
+  const days = settings.maxAgeDays;
+  setText(custom, isPreset ? '' : `Custom: ${days} ${days === 1 ? 'day' : 'days'}`);
+
+  setText(ageRow.querySelector('.yt-grid-age-count'),
+    limit === 0 ? '' : showOld ? `${oldCount} older shown` : `${oldCount} hidden`);
+  const toggle = ageRow.querySelector('.yt-grid-age-toggle');
+  toggle.hidden = limit === 0 || oldCount === 0;
+  setText(toggle, showOld ? 'Hide' : 'Show');
+  toggle.setAttribute('aria-label', showOld ? 'Hide older videos' : 'Show hidden videos');
 }
 
 // The element to hide is the grid's own child (the cell), not necessarily the
@@ -163,7 +272,7 @@ function collapseEmptyItems() {
 
 function applyAll() {
   applyCardWidth(settings.cardWidth);
-  applyAgeFilter();
+  updateAgeRow(applyAgeFilter());
   collapseEmptyItems();
 }
 
@@ -174,7 +283,7 @@ function scheduleApply() {
   pending = true;
   requestAnimationFrame(() => {
     pending = false;
-    applyAgeFilter();
+    updateAgeRow(applyAgeFilter());
     collapseEmptyItems();
   });
 }
@@ -199,7 +308,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
   if (area !== 'sync') return;
   if (changes.cardWidth) settings.cardWidth = changes.cardWidth.newValue;
-  if (changes.maxAgeDays) settings.maxAgeDays = changes.maxAgeDays.newValue;
+  if (changes.maxAgeDays && changes.maxAgeDays.newValue !== settings.maxAgeDays) {
+    settings.maxAgeDays = changes.maxAgeDays.newValue;
+    showOld = false;
+  }
   applyAll();
 });
 
@@ -214,4 +326,12 @@ observer.observe(document.body, { childList: true, subtree: true });
 // the very first full page load and never again until a manual reload —
 // even though the extension is working correctly. YouTube fires this event
 // on `document` after every internal route change finishes.
-document.addEventListener('yt-navigate-finish', applyAll);
+// Show applies to one search, so a new search starts with old videos hidden.
+let lastSearch = location.search;
+document.addEventListener('yt-navigate-finish', () => {
+  if (location.search !== lastSearch) {
+    lastSearch = location.search;
+    showOld = false;
+  }
+  applyAll();
+});

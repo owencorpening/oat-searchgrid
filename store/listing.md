@@ -15,24 +15,25 @@ Turns YouTube™ search results into a grid you can size, and can hide old video
 
 Search results on YouTube come as one long list, a few videos per screen. Search Grid lays them out as a grid you can size, so a wide monitor shows a full row of videos instead of one.
 
-It can also hide old videos. Set a number of days and anything uploaded longer ago disappears from search results and the home page. That helps with news, game updates, software tutorials, or any search where last year's video is the wrong answer.
+It can also hide old videos. Click Hour, Day, Week, Month or Year above the results and anything uploaded longer ago disappears from search results and the home page. That helps with news, game updates, software tutorials, or any search where last year's video is the wrong answer.
 
 What it does
 • Grid view for YouTube search results. Pick a card width; the number of columns follows your window, so big monitors fill up instead of leaving empty space.
 • Titles and chapter rows stay inside their card, even with narrow cards.
-• Recency filter by upload date. Hide videos older than 1, 7, 30 or any number of days you choose, on search results and the home page. Off until you turn it on.
+• Recency filter by upload date. One click above the results: Any, Hour, Day, Week, Month or Year. Or set any number of days in the popup. Off until you turn it on.
+• See how many videos were hidden, and show them again with one click.
 • Works signed in or signed out, and keeps working as more results load while you scroll.
-• Works on top of YouTube's own filters. Use YouTube's Filter button as usual; the recency filter then hides anything older than your days from what's left.
+• Works on top of YouTube's own filters. Use YouTube's Filter button as usual; the recency filter then hides anything older than your limit from what's left.
 • Hide button on every video. Hide a video you don't want to see again, which YouTube's search results don't let you do. Your hide list stays on this computer.
 
 How to use it
-Click the toolbar icon, set the card width and the number of days, and press Save. Changes apply right away, with no reload.
+Pick an age in the row above the search results; it applies at once. For the card width, or a custom number of days, click the toolbar icon, make your change and press Save. No reload needed.
 
 Privacy
 It collects nothing and sends nothing anywhere. Its only permission is to save its own data: its two settings, which Chrome may sync to your other computers if Chrome sync is on, and the list of videos you hid, which stays on this computer.
 
 Limits
-The recency filter reads YouTube's English date text ("3 days ago"), so it works when YouTube's language is English. Ages come from YouTube's rounded text, such as "5y ago" or "3 weeks ago", so the filter is approximate for older videos. Past live streams and premieres are filtered by their date too. Only streams that are live now and items with no date, such as upcoming videos and Shorts shelves, are always shown.
+The recency filter works on the results YouTube has loaded; it doesn't fetch extra ones. It reads YouTube's English date text ("3 days ago"), so it works when YouTube's language is English. Ages come from YouTube's rounded text, such as "5y ago" or "3 weeks ago", so the filter is approximate. Past live streams and premieres are filtered by their date too. Only streams that are live now and items with no date, such as upcoming videos and Shorts shelves, are always shown.
 
 Free and open source (MIT): https://github.com/owencorpening/oat-searchgrid
 Support: https://owensappliedthinking.com/tools/search-grid/
@@ -57,11 +58,11 @@ caption in large type along the top.
 
 1. The grid: a search like "guitar lesson", card width about 260, 4-5
    columns. Caption: "YouTube search results as a grid"
-2. The popup open over that grid. Caption: "Two settings. Press Save and
-   it applies."
-3. Recency filter: a fast-moving search (game patch or news) with "Hide
-   videos older than 7 days", every card showing days, not years.
-   Caption: "Hide videos older than the days you pick"
+2. The popup open over that grid. Caption: "Set the card width, or a
+   custom number of days"
+3. Recency filter: a fast-moving search (game patch or news) with "Week"
+   picked in the age row and "N hidden" showing, every card showing days,
+   not years. Caption: "Hide older videos with one click"
 4. Card width about 220, many columns. Caption: "Smaller cards, more
    columns"
 5. Home page with a 30-day filter. Caption: "Works on the home page too"
@@ -69,7 +70,7 @@ caption in large type along the top.
 ## Privacy practices tab
 
 **Single purpose**
-Changes how YouTube shows lists of videos: a grid layout for search results and an optional filter that hides videos older than a chosen number of days.
+Changes how YouTube shows lists of videos: a grid layout for search results and an optional filter that hides videos older than a chosen age.
 
 **Permission justification: storage**
 Saves the user's two settings (card width and maximum video age) so they persist between visits, and the list of videos the user hid with the Hide button, kept in this browser only.

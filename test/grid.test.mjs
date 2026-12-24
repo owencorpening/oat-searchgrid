@@ -114,19 +114,19 @@ async function loadWithContentScript(page, url, html, syncSettings = {}) {
     route.fulfill({ status: 200, contentType: 'text/html', body: html }));
   await page.addInitScript((sync) => {
     const listeners = [];
-    const local = {};
-    window.chrome = { storage: {
-      sync: { get: (d, cb) => cb({ ...d, ...sync }), set: (o, cb) => cb && cb() },
-      local: {
-        get: (d, cb) => cb({ ...d, ...local }),
-        set: (o, cb) => {
-          const changes = {};
-          for (const k in o) changes[k] = { oldValue: local[k], newValue: o[k] };
-          Object.assign(local, o);
-          listeners.forEach((f) => f(changes, 'local'));
-          if (cb) cb();
-        },
+    const area = (name, data) => ({
+      get: (d, cb) => cb({ ...d, ...data }),
+      set: (o, cb) => {
+        const changes = {};
+        for (const k in o) changes[k] = { oldValue: data[k], newValue: o[k] };
+        Object.assign(data, o);
+        listeners.forEach((f) => f(changes, name));
+        if (cb) cb();
       },
+    });
+    window.chrome = { storage: {
+      sync: area('sync', { ...sync }),
+      local: area('local', {}),
       onChanged: { addListener: (f) => listeners.push(f) },
     } };
   }, syncSettings);
@@ -156,20 +156,20 @@ async function checkHide(page) {
   return results;
 }
 
-// Recency filter (content.js). AGE_CASES go straight to ageInDays(); the ages-*
+// Recency filter (content.js). AGE_CASES (minutes) go straight to ageInMinutes(); the ages-*
 // fixtures check what the filter does with whole cards at 30 days.
 const PLAIN_AGES = [
-  ['30 seconds ago', 0], ['30s ago', 0], ['5 minutes ago', 0], ['5m ago', 0],
-  ['1 hour ago', 0], ['22h ago', 0], ['1 day ago', 1], ['3 days ago', 3], ['3d ago', 3],
-  ['2 weeks ago', 14], ['2w ago', 14], ['4 months ago', 120], ['4mo ago', 120],
-  ['1 year ago', 365], ['4 years ago', 1460], ['4y ago', 1460],
+  ['30 seconds ago', 0], ['30s ago', 0], ['5 minutes ago', 5], ['5m ago', 5],
+  ['1 hour ago', 60], ['22h ago', 1320], ['1 day ago', 1440], ['3 days ago', 4320], ['3d ago', 4320],
+  ['2 weeks ago', 20160], ['2w ago', 20160], ['4 months ago', 172800], ['4mo ago', 172800],
+  ['1 year ago', 525600], ['4 years ago', 2102400], ['4y ago', 2102400],
 ];
 const AGE_CASES = [
   ...PLAIN_AGES,
   ...PLAIN_AGES.map(([text, age]) => ['Streamed ' + text, age]),
   ...PLAIN_AGES.map(([text, age]) => ['Premiered ' + text, age]),
-  ['  Streamed 4y ago\n', 1460],
-  ['Streamed\u00a04y ago', 1460],
+  ['  Streamed 4y ago\n', 2102400],
+  ['Streamed\u00a04y ago', 2102400],
   ...[
     '', '913 watching', '1.9M views', 'LIVE', 'Streamed', 'Streamed live',
     'Premieres 12/31/26, 6:00 PM', 'Premieres in 3 days', 'Premieres 3d ago',
@@ -183,7 +183,7 @@ const AGE_CASES = [
 async function checkAges(page, file) {
   const html = fs.readFileSync(path.join(__dirname, 'fixtures', file), 'utf8');
   await loadWithContentScript(page, 'https://www.youtube.com/' + file, html, { maxAgeDays: 30 });
-  const parsed = await page.evaluate((texts) => texts.map((t) => ageInDays(t)), AGE_CASES.map(([t]) => t));
+  const parsed = await page.evaluate((texts) => texts.map((t) => ageInMinutes(t)), AGE_CASES.map(([t]) => t));
   const cards = await page.evaluate(() => [...document.querySelectorAll('[data-age30]')].map((el) => ({
     test: el.dataset.test,
     expect: el.dataset.age30,
@@ -191,6 +191,181 @@ async function checkAges(page, file) {
   })));
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   return { parsed, cards };
+}
+
+// Age row (content.js) and the popup, which share one setting. The page has
+// YouTube's real nesting: #primary > ytd-section-list-renderer > #contents.
+const ROW_AGES = ['20 minutes ago', '1h ago', '5h ago', '1 day ago', '3d ago', '2w ago', '1mo ago', '2mo ago', '1y ago', 'Streamed 4y ago', ''];
+// How many of ROW_AGES each preset hides, counted by hand.
+const PRESET_HIDES = { Any: 0, Hour: 8, Day: 6, Week: 5, Month: 3, Year: 1 };
+const rowCard = (text, i) => `<ytd-video-renderer><a href="https://www.youtube.com/watch?v=${String(i).padStart(11, 'R')}">video ${i}</a>
+  <span class="inline-metadata-item">${text}</span></ytd-video-renderer>`;
+const rowSection = (ages, from = 0) => `<ytd-item-section-renderer><div id="contents" class="ytd-item-section-renderer">
+  ${ages.map((t, i) => rowCard(t, from + i)).join('')}</div></ytd-item-section-renderer>`;
+const rowPage = (dark) => `<!doctype html><html${dark ? ' dark' : ''}><body style="background:${dark ? '#0f0f0f' : '#fff'}">
+<ytd-search><div id="primary"><ytd-section-list-renderer style="display:block">
+<div id="contents">${rowSection(ROW_AGES)}</div></ytd-section-list-renderer></div></ytd-search></body></html>`;
+const ROW_URL = 'https://www.youtube.com/results?search_query=one';
+
+async function checkAgeRow(browser) {
+  const results = [];
+  const check = (test, got, expect) => results.push({
+    test, ok: JSON.stringify(got) === JSON.stringify(expect), got: JSON.stringify(got), expect: JSON.stringify(expect) });
+  const open = async (sync, dark = false) => {
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    await loadWithContentScript(page, ROW_URL, rowPage(dark), sync);
+    return page;
+  };
+  const state = (page) => page.evaluate(() => {
+    const text = (sel) => {
+      const el = document.querySelector('.yt-grid-ages ' + sel);
+      return el && getComputedStyle(el).display !== 'none' ? el.textContent : '';
+    };
+    return {
+      rows: document.querySelectorAll('.yt-grid-ages').length,
+      on: [...document.querySelectorAll('.yt-grid-age[aria-pressed="true"]')].map((b) => b.textContent).join(),
+      custom: text('.yt-grid-age-custom'),
+      count: text('.yt-grid-age-count'),
+      toggle: text('.yt-grid-age-toggle'),
+      hidden: [...document.querySelectorAll('ytd-video-renderer')].filter((c) => getComputedStyle(c).display === 'none').length,
+    };
+  });
+  const press = (page, name) => page.getByRole('button', { name, exact: true }).click();
+  const settle = (page) => page.evaluate(() => new Promise((done) =>
+    requestAnimationFrame(() => requestAnimationFrame(done))));
+  const saved = (page) => page.evaluate(() => new Promise((done) => chrome.storage.sync.get({}, done)));
+
+  let page = await open({});
+  check('off by default', await state(page), { rows: 1, on: 'Any', custom: '', count: '', toggle: '', hidden: 0 });
+  check('sits just above the results', await page.evaluate(() =>
+    document.querySelector('.yt-grid-ages').nextElementSibling.tagName), 'YTD-SECTION-LIST-RENDERER');
+  for (const [name, n] of Object.entries(PRESET_HIDES)) {
+    await press(page, name);
+    check(`${name}: one click`, await state(page), {
+      rows: 1, on: name, custom: '', count: name === 'Any' ? '' : `${n} hidden`, toggle: n ? 'Show' : '', hidden: n });
+  }
+  await press(page, 'Hour');
+  check('Hour is saved as 60 minutes', Math.round((await saved(page)).maxAgeDays * 1440), 60);
+
+  // Show / Hide, then more results.
+  await press(page, 'Week');
+  await press(page, 'Show hidden videos');
+  check('Show', await state(page), { rows: 1, on: 'Week', custom: '', count: '5 older shown', toggle: 'Hide', hidden: 0 });
+  await press(page, 'Hide older videos');
+  const addMore = () => page.evaluate((html) =>
+    document.querySelector('ytd-section-list-renderer > #contents').insertAdjacentHTML('beforeend', html),
+  rowSection(['2h ago', '5y ago', 'Premiered 2y ago'], 50));
+  await addMore();
+  await settle(page);
+  check('count after a scroll', await state(page), { rows: 1, on: 'Week', custom: '', count: '7 hidden', toggle: 'Show', hidden: 7 });
+  await page.evaluate(() => document.querySelector('ytd-video-renderer > .yt-grid-hide').click());
+  check('the Hide button is not counted', (await state(page)).count, '7 hidden');
+
+  // In-app navigation: YouTube may keep the results list or replace it.
+  await press(page, 'Show hidden videos');
+  await page.evaluate((html) => {
+    history.pushState({}, '', '/results?search_query=two');
+    document.querySelector('ytd-section-list-renderer').outerHTML =
+      `<ytd-section-list-renderer style="display:block"><div id="contents">${html}</div></ytd-section-list-renderer>`;
+    document.dispatchEvent(new Event('yt-navigate-finish'));
+  }, rowSection(['1h ago', '3y ago'], 70));
+  await settle(page);
+  check('new search, new list', await state(page), { rows: 1, on: 'Week', custom: '', count: '1 hidden', toggle: 'Show', hidden: 1 });
+  await page.evaluate(() => {
+    history.pushState({}, '', '/results?search_query=three');
+    document.dispatchEvent(new Event('yt-navigate-finish'));
+  });
+  await settle(page);
+  check('new search, same list', (await state(page)).rows, 1);
+
+  // The page must go quiet: the row's own changes must not set off the observer.
+  check('no endless updates', await page.evaluate(() => new Promise((done) => {
+    let n = 0;
+    new MutationObserver((m) => { n += m.length; }).observe(document.body, { childList: true, subtree: true });
+    setTimeout(() => done(n), 300);
+  })), 0);
+
+  // Keyboard and labels.
+  await page.evaluate(() => document.querySelector('.yt-grid-age').focus());
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  check('keyboard: Tab, Tab, Enter', (await state(page)).on, 'Day');
+  check('labelled group', await page.getByRole('group', { name: 'Hide videos older than' }).count(), 1);
+  check('tooltip says what it filters', /YouTube has loaded.*doesn't fetch extra/.test(
+    await page.locator('.yt-grid-ages').getAttribute('title')), true);
+
+  // Settings saved by earlier versions, which were whole days.
+  for (const [days, on, custom, n] of [
+    [0, 'Any', '', 0], [1, 'Day', '', 6], [7, 'Week', '', 5], [30, 'Month', '', 3], [365, 'Year', '', 1],
+    [45, '', 'Custom: 45 days', 3], [2, '', 'Custom: 2 days', 6], [-5, 'Any', '', 0]]) {
+    page = await open({ maxAgeDays: days, cardWidth: 260 });
+    const s = await state(page);
+    check(`saved ${days} days carries over`, [s.on, s.custom, s.hidden], [on, custom, n]);
+    check(`saved ${days} days is left alone`, await saved(page), { maxAgeDays: days, cardWidth: 260 });
+  }
+  // A change made in the popup arrives through storage.
+  await page.evaluate(() => chrome.storage.sync.set({ maxAgeDays: 90 }));
+  check('popup change shows in the row', (await state(page)).custom, 'Custom: 90 days');
+
+  // Text contrast of the row in both themes (WCAG AA asks for 4.5).
+  for (const dark of [false, true]) {
+    page = await open({ maxAgeDays: 7 }, dark);
+    const worst = await page.evaluate((base) => {
+      const rgba = (c) => { const v = c.match(/[\d.]+/g).map(Number); return v.length < 4 ? [...v, 1] : v; };
+      const lum = (c) => c.slice(0, 3).map((v) => v / 255)
+        .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        .reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+      return Math.min(...[...document.querySelectorAll('.yt-grid-ages > *')]
+        .filter((el) => getComputedStyle(el).display !== 'none').map((el) => {
+          const st = getComputedStyle(el), bg = rgba(st.backgroundColor);
+          const back = bg.slice(0, 3).map((v, i) => v * bg[3] + base[i] * (1 - bg[3]));
+          const [a, b] = [lum(rgba(st.color)), lum(back)].sort((x, y) => y - x);
+          return (a + 0.05) / (b + 0.05);
+        }));
+    }, dark ? [15, 15, 15] : [255, 255, 255]);
+    check(`contrast, ${dark ? 'dark' : 'light'} theme`, worst >= 4.5, true);
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, dark ? 'dark.png' : 'light.png') });
+  }
+
+  // The popup.
+  const popup = async (sync) => {
+    const p = await (await browser.newContext({ viewport: { width: 264, height: 480 } })).newPage();
+    const html = fs.readFileSync(path.join(ROOT, 'popup.html'), 'utf8').replace(/<script.*<\/script>/, '');
+    await p.route('https://popup.test/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: html }));
+    await p.addInitScript((data) => {
+      window.saved = data;
+      window.chrome = { storage: {
+        sync: { get: (d, cb) => cb({ ...d, ...data }), set: (o, cb) => { Object.assign(data, o); cb(); } },
+        local: { get: (d, cb) => cb(d), set: (o, cb) => cb() },
+      } };
+    }, sync);
+    await p.goto('https://popup.test/');
+    await p.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'popup.js'), 'utf8') });
+    await p.evaluate(() => document.dispatchEvent(new Event('DOMContentLoaded')));
+    return p;
+  };
+  const popupState = (p) => p.evaluate(() => [
+    document.getElementById('agePreset').selectedOptions[0].textContent,
+    document.getElementById('customAge').hidden ? '' : document.getElementById('maxAgeDays').value]);
+  for (const [days, expect] of [[0, ['Any (show all ages)', '']], [1 / 24, ['Hour', '']], [7, ['Week', '']], [45, ['Custom', '45']]]) {
+    check(`popup shows ${days ? Math.round(days * 1440) + ' minutes' : 'off'}`, await popupState(await popup({ maxAgeDays: days })), expect);
+  }
+  page = await popup({ maxAgeDays: 45, cardWidth: 260 });
+  await page.click('#save');
+  check('popup: Save keeps a custom age', await page.evaluate(() => window.saved), { maxAgeDays: 45, cardWidth: 260 });
+  await page.selectOption('#agePreset', 'custom');
+  await page.fill('#maxAgeDays', '12');
+  await page.click('#save');
+  check('popup: a custom number', await page.evaluate(() => window.saved.maxAgeDays), 12);
+  await page.selectOption('#agePreset', { label: 'Hour' });
+  await page.click('#save');
+  check('popup: Hour', await page.evaluate(() => Math.round(window.saved.maxAgeDays * 1440)), 60);
+  check('popup and row offer the same ages', await page.evaluate(() =>
+    [...document.querySelectorAll('#agePreset option')].map((o) => o.value).filter((v) => v !== 'custom').map(Number)),
+  await (await open({})).evaluate(() => AGE_PRESETS.map((p) => p.minutes)));
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'popup.png') });
+  return results;
 }
 
 async function main() {
@@ -248,12 +423,12 @@ async function main() {
     const agePage = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
     const { parsed, cards } = await checkAges(agePage, file);
     if (file === 'ages-search.html') {
-      console.log('\nageInDays');
+      console.log('\nageInMinutes');
       AGE_CASES.forEach(([text, expected], i) => {
         checks++;
         const ok = parsed[i] === expected;
         console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${JSON.stringify(text).padEnd(40)} ${parsed[i]}`);
-        if (!ok) failures.push(`ageInDays(${JSON.stringify(text)}) expected ${expected}, got ${parsed[i]}`);
+        if (!ok) failures.push(`ageInMinutes(${JSON.stringify(text)}) expected ${expected}, got ${parsed[i]}`);
       });
     }
     console.log(`\n${file}  (30 days)`);
@@ -265,6 +440,13 @@ async function main() {
       console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${c.test.padEnd(20)} expect ${c.expect.padEnd(6)} got ${c.got}`);
       if (!ok) failures.push(`${file}: ${c.test} expected ${c.expect}, got ${c.got}`);
     }
+  }
+
+  console.log('\nage row and popup');
+  for (const r of await checkAgeRow(browser)) {
+    checks++;
+    console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
+    if (!r.ok) failures.push(`age row: ${r.test}: expected ${r.expect}, got ${r.got}`);
   }
 
   await browser.close();

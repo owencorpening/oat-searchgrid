@@ -188,3 +188,55 @@ ytd-search #contents.ytd-item-section-renderer > yt-lockup-view-model .ytLockupV
   width: 100% !important;
   max-width: none !important;
 }
+
+/* Age row above the search results (content.js). Colours follow YouTube's own
+   chips in both themes; YouTube marks the dark theme with html[dark]. */
+.yt-grid-ages {
+  --yt-grid-ink: #0f0f0f;
+  --yt-grid-paper: #fff;
+  --yt-grid-chip: rgba(0, 0, 0, 0.05);
+  --yt-grid-chip-hover: rgba(0, 0, 0, 0.1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font: 500 13px/18px Roboto, Arial, sans-serif;
+  color: var(--yt-grid-ink);
+}
+html[dark] .yt-grid-ages {
+  --yt-grid-ink: #f1f1f1;
+  --yt-grid-paper: #0f0f0f;
+  --yt-grid-chip: rgba(255, 255, 255, 0.1);
+  --yt-grid-chip-hover: rgba(255, 255, 255, 0.2);
+}
+.yt-grid-ages [hidden] {
+  display: none !important;
+}
+.yt-grid-age,
+.yt-grid-age-toggle {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  color: inherit;
+  background: var(--yt-grid-chip);
+}
+.yt-grid-ages button {
+  cursor: pointer;
+}
+.yt-grid-ages button:hover {
+  background: var(--yt-grid-chip-hover);
+}
+.yt-grid-ages .yt-grid-age[aria-pressed="true"],
+.yt-grid-age-custom {
+  color: var(--yt-grid-paper);
+  background: var(--yt-grid-ink);
+}
+.yt-grid-ages button:focus-visible {
+  outline: 2px solid var(--yt-grid-ink);
+  outline-offset: 2px;
+}
+.yt-grid-age-count {
+  margin-left: 8px;
+}
