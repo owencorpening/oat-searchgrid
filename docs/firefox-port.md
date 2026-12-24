@@ -57,7 +57,11 @@ the `chrome.` prefix with callbacks, which is how they're written here.
 | Build | Errors | Warnings |
 | :--- | :--- | :--- |
 | 1.3.1 as it is | 2 (name too long, no add-on ID) | 5 (no data collection key; 4 about `storage.sync` with no ID) |
-| With the changes above | 0 | 0 |
+| With the changes above | 0 | 1 (Firefox for Android has the data consent key only from 142) |
+| The same, plus `"gecko_android": { "strict_min_version": "142.0" }` | 0 | 0 |
+
+The one warning doesn't block an upload. It's about a platform this port leaves
+out, so the block above does without the Android key.
 
 ## Listing on addons.mozilla.org
 
