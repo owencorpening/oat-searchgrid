@@ -1,5 +1,6 @@
 // maxAgeDays: 0 = filter off. A fraction is allowed: the Hour preset is 1/24.
-const DEFAULTS = { cardWidth: 320, maxAgeDays: 0 };
+// order: 'youtube' or 'newest'.
+const DEFAULTS = { cardWidth: 320, maxAgeDays: 0, order: 'youtube' };
 
 // The age row's choices, in minutes. popup.html lists the same ones.
 const AGE_PRESETS = [
@@ -121,11 +122,13 @@ function isTooOld(ageMinutes, limitMinutes) {
 function applyAgeFilter() {
   const limit = limitInMinutes(settings.maxAgeDays);
   const oldCells = new Set();
+  const ages = new Map(); // grid cell -> age, for applyOrder
   document.querySelectorAll('ytd-video-renderer, ytd-rich-item-renderer, ytd-search yt-lockup-view-model').forEach((renderer) => {
     const id = videoIdFor(renderer);
     if (id !== null) ensureHideButton(renderer);
+    const cell = gridCellFor(renderer);
     if (id !== null && hiddenIds.has(id)) {
-      gridCellFor(renderer).style.display = 'none';
+      cell.style.display = 'none';
       return;
     }
     const spans = renderer.querySelectorAll(
@@ -136,10 +139,10 @@ function applyAgeFilter() {
       const a = ageInMinutes(span.textContent);
       if (a !== null) age = a;
     });
+    if (age !== null && !cell.matches(NOT_ONE_VIDEO)) ages.set(cell, age);
     // No parsable date: the age filter can't judge it, so show it. This also
     // brings back a card that was hidden by the Hide button and then unhidden.
     const tooOld = isTooOld(age, limit);
-    const cell = gridCellFor(renderer);
     const onSearch = renderer.closest('ytd-search') !== null;
     if (onSearch) {
       if (tooOld) oldCells.add(cell);
@@ -147,7 +150,29 @@ function applyAgeFilter() {
     }
     cell.style.display = tooOld && !(onSearch && showOld) ? 'none' : '';
   });
+  applyOrder(ages);
   return oldCells.size;
+}
+
+// Newest first. Each dated video's CSS "order" is its age in minutes, so the
+// grid sorts itself: equal ages keep YouTube's order, and results that load
+// later fall into place. YouTube's own elements are never moved, and taking
+// the numbers and the class away gives back its order. grid.css puts what has
+// no number after the dated videos and the "load more" row last. Only styles
+// change here, which the observer below doesn't watch, so this can't loop.
+const NEWEST_CLASS = 'yt-grid-newest';
+// Shelves and ads can hold dated videos, and a playlist links to one; none of
+// them is a single dated video.
+const NOT_ONE_VIDEO = 'ytd-shelf-renderer, ytd-reel-shelf-renderer, grid-shelf-view-model, ' +
+  'ytd-horizontal-card-list-renderer, ytd-ad-slot-renderer, ytd-search-pyv-renderer, ' +
+  'ytd-promoted-sparkles-web-renderer, :has(yt-collections-stack)';
+function applyOrder(ages) {
+  const newest = settings.order === 'newest';
+  document.documentElement.classList.toggle(NEWEST_CLASS, newest);
+  document.querySelectorAll(SEARCH_GRID + ' > *').forEach((cell) => {
+    const order = newest && ages.has(cell) ? String(ages.get(cell)) : '';
+    if (cell.style.order !== order) cell.style.order = order;
+  });
 }
 
 // The age row above the search grid: the presets, then "N hidden" and a
@@ -308,6 +333,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
   if (area !== 'sync') return;
   if (changes.cardWidth) settings.cardWidth = changes.cardWidth.newValue;
+  if (changes.order) settings.order = changes.order.newValue;
   if (changes.maxAgeDays && changes.maxAgeDays.newValue !== settings.maxAgeDays) {
     settings.maxAgeDays = changes.maxAgeDays.newValue;
     showOld = false;
@@ -315,7 +341,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   applyAll();
 });
 
-// Re-apply the age filter as more results load in (infinite scroll)
+// Re-apply the age filter and the order as more results load in (infinite scroll)
 const observer = new MutationObserver(scheduleApply);
 observer.observe(document.body, { childList: true, subtree: true });
 
