@@ -1,4 +1,4 @@
-const DEFAULTS = { cardWidth: 320, maxAgeDays: 0 }; // maxAgeDays: the Hour preset is 1/24
+const DEFAULTS = { cardWidth: 320, maxAgeDays: 0, order: 'youtube' }; // maxAgeDays: the Hour preset is 1/24
 
 const agePreset = document.getElementById('agePreset');
 const customAge = document.getElementById('customAge');
@@ -34,6 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
   chrome.storage.sync.get(DEFAULTS, (s) => {
     document.getElementById('cardWidth').value = s.cardWidth;
     showAge(s.maxAgeDays);
+    document.getElementById('order').value = s.order === 'newest' ? 'newest' : 'youtube';
   });
   chrome.storage.local.get({ hiddenVideos: [] }, (s) => showHiddenCount(s.hiddenVideos));
 });
@@ -45,7 +46,8 @@ document.getElementById('unhide').addEventListener('click', () => {
 document.getElementById('save').addEventListener('click', () => {
   const cardWidth = parseInt(document.getElementById('cardWidth').value, 10) || DEFAULTS.cardWidth;
   const maxAgeDays = chosenAge();
-  chrome.storage.sync.set({ cardWidth, maxAgeDays }, () => {
+  const order = document.getElementById('order').value;
+  chrome.storage.sync.set({ cardWidth, maxAgeDays, order }, () => {
     showAge(maxAgeDays);
     const status = document.getElementById('status');
     status.textContent = 'Saved';

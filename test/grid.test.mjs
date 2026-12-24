@@ -353,7 +353,11 @@ async function checkAgeRow(browser) {
   }
   page = await popup({ maxAgeDays: 45, cardWidth: 260 });
   await page.click('#save');
-  check('popup: Save keeps a custom age', await page.evaluate(() => window.saved), { maxAgeDays: 45, cardWidth: 260 });
+  check('popup: Save keeps a custom age', await page.evaluate(() => window.saved), { maxAgeDays: 45, cardWidth: 260, order: 'youtube' });
+  await page.selectOption('#order', { label: 'Newest first' });
+  await page.click('#save');
+  check('popup: Newest first', await page.evaluate(() => window.saved.order), 'newest');
+  check('popup shows a saved order', await (await popup({ order: 'newest' })).evaluate(() => document.getElementById('order').value), 'newest');
   await page.selectOption('#agePreset', 'custom');
   await page.fill('#maxAgeDays', '12');
   await page.click('#save');
@@ -365,6 +369,138 @@ async function checkAgeRow(browser) {
     [...document.querySelectorAll('#agePreset option')].map((o) => o.value).filter((v) => v !== 'custom').map(Number)),
   await (await open({})).evaluate(() => AGE_PRESETS.map((p) => p.minutes)));
   if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'popup.png') });
+  return results;
+}
+
+// Newest first (content.js + grid.css), on the two layout fixtures with dates
+// added, plus a second section and YouTube's "load more" row. The order is read
+// from where cards sit on the page, not from the CSS.
+const ORDER_CARDS = {
+  'signed-in.html': (name, age) => `<ytd-video-renderer data-test="${name}"><a href="https://www.youtube.com/watch?v=${name.padEnd(11, '_')}">${name}</a>
+    ${age ? `<span class="inline-metadata-item">${age}</span>` : ''}</ytd-video-renderer>`,
+  'signed-out.html': (name, age) => `<yt-lockup-view-model data-test="${name}"><div class="ytLockupViewModelHorizontal"><div class="ytLockupViewModelContentImage"></div>
+    <div class="ytLockupViewModelMetadata"><a href="https://www.youtube.com/watch?v=${name.padEnd(11, '_')}">${name}</a>
+    ${age ? `<span class="ytContentMetadataViewModelMetadataText">${age}</span>` : ''}</div></div></yt-lockup-view-model>`,
+};
+const FIRST = [['y1', '1y ago'], ['h20', '20h ago'], ['live', ''], ['d3a', '3d ago'], ['h2', 'Streamed 2h ago'], ['d3b', '3 days ago'], ['mo2', '2mo ago']];
+const SECOND = [['m5', '5m ago'], ['d3c', '3d ago'], ['live2', ''], ['y4', '4y ago']];
+const section = (cards) => `<ytd-item-section-renderer><div id="contents" class="ytd-item-section-renderer">${cards}</div></ytd-item-section-renderer>`;
+
+async function checkOrder(browser) {
+  const results = [];
+  const check = (test, got, expect) => results.push({
+    test, ok: JSON.stringify(got) === JSON.stringify(expect), got: JSON.stringify(got), expect: JSON.stringify(expect) });
+  const settle = (page) => page.evaluate(() => new Promise((done) =>
+    requestAnimationFrame(() => requestAnimationFrame(done))));
+  // Names in reading order, with hidden ones left out.
+  const seen = (page) => page.evaluate(() => [...document.querySelectorAll('[data-test]')]
+    .map((el) => ({ name: el.dataset.test, r: el.getBoundingClientRect() })).filter(({ r }) => r.height > 0)
+    .sort((a, b) => a.r.top - b.r.top || a.r.left - b.r.left).map(({ name }) => name));
+  const boxes = (page) => page.evaluate(() => [...document.querySelectorAll('[data-test]')].map((el) => {
+    const r = el.getBoundingClientRect();
+    return [el.dataset.test, r.left, r.top, r.width, r.height, el.style.order];
+  }));
+  const dom = (page) => page.evaluate(() => [...document.querySelectorAll('[data-test]')].map((el) => el.dataset.test));
+
+  for (const [file, card] of Object.entries(ORDER_CARDS)) {
+    const cards = (list) => list.map(([n, a]) => card(n, a)).join('');
+    const more = '<ytd-continuation-item-renderer data-test="more" style="display:block;height:40px"></ytd-continuation-item-renderer>';
+    // A shelf and an ad that hold a dated video, and a dated playlist: none may sort as a video.
+    const traps = `<ytd-shelf-renderer data-test="dated-shelf">${card('s', '1h ago').replace(/data-test="s"/, '')}</ytd-shelf-renderer>
+      <ytd-ad-slot-renderer data-test="dated-ad">${card('a', '1h ago').replace(/data-test="a"/, '')}</ytd-ad-slot-renderer>
+      ${card('list', '1h ago').replace('</a>', '</a><yt-collections-stack></yt-collections-stack>')}`;
+    // The fixture's own items (undated) stay first in the page, as section one.
+    const html = fs.readFileSync(path.join(__dirname, 'fixtures', file), 'utf8')
+      .replace(/<\/ytd-item-section-renderer>/, `</ytd-item-section-renderer>${section(cards(FIRST) + traps)}${more}`);
+    const open = async (sync, body = html) => {
+      const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+      await loadWithContentScript(page, ROW_URL, body, sync);
+      return page;
+    };
+    const load = async (page, list) => {
+      await page.evaluate((h) => document.querySelector('ytd-section-list-renderer > #contents > ytd-continuation-item-renderer')
+        .insertAdjacentHTML('beforebegin', h), section(cards(list)));
+      await settle(page);
+    };
+    const dated = (names) => names.filter((n) => /^(m|h|d|mo|y)\d/.test(n));
+    const t = (name) => `${file}: ${name}`;
+
+    const page = await open({ cardWidth: 200 });
+    const before = await boxes(page);
+    const domBefore = await dom(page);
+    check(t("YouTube's order by default"), dated(await seen(page)), ['y1', 'h20', 'd3a', 'h2', 'd3b', 'mo2']);
+    await page.evaluate(() => chrome.storage.sync.set({ order: 'newest' }));
+    let now = await seen(page);
+    check(t('newest first, ties in YouTube\'s order'), now.slice(0, 6), ['h2', 'h20', 'd3a', 'd3b', 'mo2', 'y1']);
+    check(t('load more is last'), now.at(-1), 'more');
+    check(t('nothing is lost'), [...now].sort(), [...domBefore].sort());
+    check(t("YouTube's elements stay put"), await dom(page), domBefore);
+    // With 4 columns, 6 dated videos leave 2 cells; undated cells fill them.
+    check(t('no hole after the dated videos'), await page.evaluate(() => {
+      const top = (n) => document.querySelector(`[data-test="${n}"]`).getBoundingClientRect().top;
+      return [...document.querySelectorAll('[data-test]')].filter((el) => el.getBoundingClientRect().top === top('y1')).length;
+    }), 4);
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `order-${file}.png`), fullPage: true });
+
+    await load(page, SECOND);
+    now = await seen(page);
+    check(t('a second batch is sorted in'), now.slice(0, 9), ['m5', 'h2', 'h20', 'd3a', 'd3b', 'd3c', 'mo2', 'y1', 'y4']);
+    check(t('load more is still last'), now.at(-1), 'more');
+
+    await page.evaluate(() => chrome.storage.sync.set({ maxAgeDays: 7 }));
+    now = await seen(page);
+    check(t('with Week'), dated(now), ['m5', 'h2', 'h20', 'd3a', 'd3b', 'd3c']);
+    await page.getByRole('button', { name: 'Show hidden videos' }).click();
+    check(t('with Week, Show pressed'), dated(await seen(page)), ['m5', 'h2', 'h20', 'd3a', 'd3b', 'd3c', 'mo2', 'y1', 'y4']);
+    await page.evaluate(() => document.querySelector('[data-test="h20"] > .yt-grid-hide').click());
+    check(t('with the Hide button'), dated(await seen(page)).slice(0, 3), ['m5', 'h2', 'd3a']);
+    await page.evaluate(() => chrome.storage.local.set({ hiddenVideos: [] }));
+    check(t('unhidden, back in its place'), dated(await seen(page)).slice(0, 3), ['m5', 'h2', 'h20']);
+
+    // YouTube may reuse a card for another video.
+    await page.evaluate(() => { document.querySelector('[data-test="m5"] span').textContent = '9y ago'; });
+    await settle(page);
+    check(t('a reused card moves'), dated(await seen(page)).at(-1), 'm5');
+    check(t('no endless updates'), await page.evaluate(() => new Promise((done) => {
+      let n = 0;
+      new MutationObserver((m) => { n += m.length; }).observe(document.documentElement, { childList: true, subtree: true, attributes: true });
+      setTimeout(() => done(n), 300);
+    })), 0);
+
+    const off = await open({ cardWidth: 200, order: 'newest' });
+    check(t('a saved order is used on load'), (await seen(off))[0], 'h2');
+    await off.evaluate(() => chrome.storage.sync.set({ order: 'youtube' }));
+    check(t("off: YouTube's layout exactly"), await boxes(off), before);
+
+    // The fallback: no section list, so each section is its own grid.
+    const plain = html.replace(/ytd-section-list-renderer/g, 'x-list');
+    const alone = await open({ cardWidth: 200, order: 'newest' }, plain);
+    check(t('per-section grid'), dated(await seen(alone)), ['h2', 'h20', 'd3a', 'd3b', 'mo2', 'y1']);
+
+    // Reading further down when a batch of newer videos arrives above.
+    const long = await open({ cardWidth: 200, order: 'newest' },
+      html.replace(more, section(cards(Array.from({ length: 60 }, (_, i) => [`y${i + 5}`, `${i + 5}y ago`]))) + more));
+    await long.evaluate(() => document.querySelector('[data-test="y30"]').scrollIntoView());
+    await settle(long);
+    const topOf = () => long.evaluate(() => Math.round(document.querySelector('[data-test="y30"]').getBoundingClientRect().top));
+    const at = await topOf();
+    await load(long, Array.from({ length: 20 }, (_, i) => [`h${i + 1}n`, `${i + 1}h ago`]));
+    await settle(long);
+    check(t('the card being read stays in view when newer videos load above it'), Math.abs(await topOf() - at) < 100, true);
+  }
+
+  // The home page: same setting, nothing changes.
+  const home = fs.readFileSync(path.join(__dirname, 'fixtures', 'ages-home.html'), 'utf8');
+  const homes = [];
+  for (const order of ['youtube', 'newest']) {
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    await loadWithContentScript(page, 'https://www.youtube.com/', home, { order });
+    homes.push(await page.evaluate(() => [...document.querySelectorAll('ytd-rich-item-renderer')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return [r.left, r.top, getComputedStyle(el).order];
+    })));
+  }
+  check('home page unchanged', [homes[0].length > 0, homes[1]], [true, homes[0]]);
   return results;
 }
 
@@ -447,6 +583,13 @@ async function main() {
     checks++;
     console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
     if (!r.ok) failures.push(`age row: ${r.test}: expected ${r.expect}, got ${r.got}`);
+  }
+
+  console.log('\nnewest first');
+  for (const r of await checkOrder(browser)) {
+    checks++;
+    console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
+    if (!r.ok) failures.push(`newest first: ${r.test}: expected ${r.expect}, got ${r.got}`);
   }
 
   await browser.close();

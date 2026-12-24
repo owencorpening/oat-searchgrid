@@ -92,6 +92,22 @@ ytd-search #contents.ytd-item-section-renderer > :is(
   grid-column: 1 / -1 !important;
 }
 
+/* Newest first (content.js sets the class, and each dated video's "order" to
+   its age in minutes). Everything without a number (live, channels, playlists,
+   shelves, ads, headers) comes after the dated videos, in YouTube's order, and
+   the "load more" row stays last so scrolling still reaches it. When the
+   sections are joined this sorts all results together; in the per-section
+   fallback, each section is sorted on its own. */
+.yt-grid-newest ytd-search #contents.ytd-item-section-renderer > *,
+.yt-grid-newest ytd-search ytd-section-list-renderer > #contents > :not(ytd-item-section-renderer),
+.yt-grid-newest ytd-search ytd-section-list-renderer > #contents > ytd-item-section-renderer > :not(#contents) {
+  order: 1000000000;
+}
+.yt-grid-newest ytd-search #contents.ytd-item-section-renderer > ytd-continuation-item-renderer,
+.yt-grid-newest ytd-search ytd-section-list-renderer > #contents > ytd-continuation-item-renderer {
+  order: 2000000000;
+}
+
 /* Vertical spacing: a bottom margin on each item instead of row-gap, so
    content.js can drop it on items that render nothing. */
 ytd-search #contents.ytd-item-section-renderer > *,
