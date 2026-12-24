@@ -14,18 +14,21 @@ A free Chrome extension for YouTube:
 - **Grid view for search results.** Shows search results as a grid of
   cards instead of one long list. You choose how wide each card is, so you
   choose how many columns you get.
-- **Recency filter.** Hides videos older than a number of days you pick,
-  on search results and on the home page. Off by default.
+- **Recency filter.** A row above the search results has Any, Hour, Day,
+  Week, Month and Year. One click hides anything older, on search results
+  and on the home page. The row says how many are hidden and can show them
+  again. Any other number of days can be set in the popup. Off by default.
 - **Hide a video.** Hover a video's title area and click **Hide** to drop
   it from search results and the home page. The popup shows how many are
   hidden and has **Unhide all**. Your hide list stays on this computer;
   it isn't synced.
 - **Works on top of YouTube's own filters.** Use YouTube's Filter button
-  as usual; the recency filter then hides anything older than your days
+  as usual; the recency filter then hides anything older than your limit
   from what's left.
 
-Both settings live in the toolbar popup and apply as soon as you press
-**Save**.
+The card width and the age limit are both in the toolbar popup, where they
+apply as soon as you press **Save**. The row and the popup share one age
+limit.
 
 **[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/search-grid-recency-filte/ljghjhddjnnnjmaakpimcbidjckddgdf)**
 
@@ -36,13 +39,16 @@ Both settings live in the toolbar popup and apply as soon as you press
 asks only for permission to save its own two settings and the list of
 videos you hid, in your browser.
 
-**Limits:** the recency filter reads YouTube's English date text ("3d ago",
-"2 weeks ago"), so it only works with YouTube set to English. Ages come from YouTube's
-rounded text, such as "5y ago" or "3 weeks ago", so the filter is
-approximate for older videos. Past live streams and premieres ("Streamed 4y
-ago") are filtered like any other video. Only streams that are live now and
-items with no date, such as upcoming videos and Shorts shelves, are always
-shown.
+**Limits:** the recency filter works on the results YouTube has loaded. It
+doesn't fetch extra ones, so a short limit such as Hour can leave few or
+no videos until you scroll or change YouTube's own filters. It reads
+YouTube's English date text ("3d ago", "2 weeks ago"), so it only works
+with YouTube set to English. Ages come from YouTube's rounded text, such
+as "5y ago" or "3 weeks ago", so the filter is approximate: "1 hour ago"
+can be almost two hours, and Month counts as 30 days. Past live streams
+and premieres ("Streamed 4y ago") are filtered like any other video. Only
+streams that are live now and items with no date, such as upcoming videos
+and Shorts shelves, are always shown.
 
 ## Alternatives
 
@@ -72,7 +78,7 @@ Click the extension icon to open the popup:
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Card min width (px) | Lower values pack more columns per row (grid uses `auto-fill`, so column count adapts to window width automatically). | `320` |
-| Hide videos older than (days) | Applies on both search results and the homepage. `0` shows every result regardless of age. Any positive number hides results whose parsed age exceeds it. Past streams and premieres ("Streamed 4y ago") count too. Only streams live now and undated items (e.g. upcoming videos, homepage shorts-shelf cards) are always shown. | `0` (off) |
+| Hide videos older than | Any, Hour, Day, Week, Month (30 days), Year (365 days), or Custom with a number of days. The same setting as the row above search results, where one click applies it with no Save. Applies on both search results and the homepage. Past streams and premieres ("Streamed 4y ago") count too. Only streams live now and undated items (e.g. upcoming videos, homepage shorts-shelf cards) are always shown. | Any (off) |
 
 Changes take effect immediately after **Save** — the content script
 listens for `chrome.storage.onChanged` and re-applies both settings live,
@@ -87,13 +93,20 @@ no tab reload needed.
   already uses a grid layout natively.
 - **Recency filter.** Parses YouTube's relative-time text ("3 days ago",
   "1h ago", "Streamed 3y ago", etc.) on each video card and hides anything older
-  than a configured number of days. Runs on both search results
+  than the chosen limit. Runs on both search results
   (`ytd-video-renderer` / `span.inline-metadata-item`, the legacy
   metadata markup) and the homepage (`ytd-rich-item-renderer` /
   `span.ytContentMetadataViewModelMetadataText`, YouTube's newer "lockup"
   component — confirmed live against the real homepage DOM, 2026-08-25).
   A `MutationObserver` re-applies the filter as more cards load in on
-  scroll, on both pages. Off by default (`0` = show all ages).
+  scroll, on both pages. Ages are compared in minutes. The setting is
+  stored in days as `maxAgeDays`, where `0` means off and the Hour preset
+  is 1/24, so settings saved by earlier versions still work.
+- **Age row.** `content.js` puts one row element just above the results
+  list and moves it back into place after in-app navigation, so there is
+  never a second one. The count covers results hidden for their age, not
+  videos hidden with the **Hide** button. **Show** lasts for the current
+  search or until the limit changes.
 
 Settings are stored via `chrome.storage.sync` and applied by a content
 script. Hidden video IDs are kept in `chrome.storage.local`, not sync,
@@ -228,6 +241,9 @@ mistaken for an oversight later.
   `chrome.storage.local`; the popup shows the count and has **Unhide all**.
   Cards with no parsable date are now always shown by the recency filter,
   so unhidden cards come back.
+- Unreleased: age presets in a row above the search results, with a hidden
+  count and Show/Hide. Ages are compared in minutes, so an Hour limit works.
+  The popup's days box became the same list of presets plus Custom.
 
 ## Trademark
 
