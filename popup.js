@@ -96,7 +96,7 @@ document.addEventListener('DOMContentLoaded', () => {
     oldest.show(s.maxAgeDays);
     newest.show(s.minAgeDays);
     document.getElementById('hideStreams').checked = s.hideStreams === true;
-    document.getElementById('order').value = s.order === 'newest' ? 'newest' : 'youtube';
+    document.getElementById('order').value = ['newest', 'views'].includes(s.order) ? s.order : 'youtube';
     document.getElementById('hideShorts').checked = s.hideShorts === true;
     document.getElementById('hideShelves').checked = s.hideShelves === true;
     LIMITS.forEach((id) => { document.getElementById(id).value = s[id] > 0 ? s[id] : ''; });

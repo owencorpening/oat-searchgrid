@@ -11,6 +11,7 @@ What changed for people who use Search Grid. New entries go under "Unreleased";
 - Hide Shorts, and hide suggestion rows such as "People also watched", in search results. Two settings, both off by default. (#47)
 - Filter by length and by views: hide videos shorter or longer than a number of minutes, or with fewer views than you choose. In the popup, for search results and the home page. Off by default.
 - Hide videos newer than an age, in the popup. Together with "older than" it makes a range, which the row above the results shows in words. Off by default.
+- Most viewed: a third choice under Order sorts the search results loaded so far by the view count YouTube shows, highest first.
 - Hide past streams: a checkbox in the popup for finished live streams. Premieres, live and upcoming videos stay. Off by default.
 - Hide channel: a second button on each video hides everything from its channel, in search results and on the home page, with Undo. The popup lists hidden channels with an Unhide button each. **Unhide all** is now **Unhide all videos** and leaves channels alone.
 - The age limit and Newest first now also work with YouTube in Spanish, Portuguese, French, German, Hindi, Japanese and Indonesian. Search Grid's own text stays in English.

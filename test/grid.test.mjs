@@ -363,6 +363,12 @@ async function checkAgeRow(browser) {
   check('popup: Hide Shorts', await page.evaluate(() => [window.saved.hideShorts, window.saved.hideShelves]), [true, false]);
   check('popup shows saved checkboxes', await (await popup({ hideShelves: true })).evaluate(() =>
     [document.getElementById('hideShorts').checked, document.getElementById('hideShelves').checked]), [false, true]);
+  await page.selectOption('#order', { label: 'Most viewed' });
+  await page.click('#save');
+  check('popup: Most viewed', await page.evaluate(() => window.saved.order), 'views');
+  for (const [saved, shown] of [['views', 'views'], ['youtube', 'youtube'], ['rating', 'youtube']]) {
+    check(`popup shows order "${saved}"`, await (await popup({ order: saved })).evaluate(() => document.getElementById('order').value), shown);
+  }
   check('popup shows a saved order', await (await popup({ order: 'newest' })).evaluate(() => document.getElementById('order').value), 'newest');
   await page.selectOption('#agePreset', 'custom');
   await page.fill('#maxAgeDays', '12');
@@ -511,10 +517,12 @@ async function checkOrder(browser) {
     check(t('the card being read stays in view when newer videos load above it'), Math.abs(await topOf() - at) < 100, true);
   }
 
+  await checkViewsOrder(browser, check, { settle, seen, boxes, dom });
+
   // The home page: same setting, nothing changes.
   const home = fs.readFileSync(path.join(__dirname, 'fixtures', 'ages-home.html'), 'utf8');
   const homes = [];
-  for (const order of ['youtube', 'newest']) {
+  for (const order of ['youtube', 'newest', 'views']) {
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
     await loadWithContentScript(page, 'https://www.youtube.com/', home, { order });
     homes.push(await page.evaluate(() => [...document.querySelectorAll('ytd-rich-item-renderer')].map((el) => {
@@ -522,8 +530,87 @@ async function checkOrder(browser) {
       return [r.left, r.top, getComputedStyle(el).order];
     })));
   }
-  check('home page unchanged', [homes[0].length > 0, homes[1]], [true, homes[0]]);
+  check('home page unchanged', [homes[0].length > 0, homes[1], homes[2]], [true, homes[0], homes[0]]);
   return results;
+}
+
+// Most viewed, on the same two layouts. Texts are what a card shows next to its age.
+const VIEW_CARDS = {
+  'signed-in.html': (name, views, age) => `<ytd-video-renderer data-test="${name}"><a href="https://www.youtube.com/watch?v=${name.padEnd(11, '_')}">${name}</a>
+    ${[views, age].filter(Boolean).map((x) => `<span class="inline-metadata-item">${x}</span>`).join('')}</ytd-video-renderer>`,
+  'signed-out.html': (name, views, age) => `<yt-lockup-view-model data-test="${name}"><div class="ytLockupViewModelHorizontal"><div class="ytLockupViewModelContentImage"></div>
+    <div class="ytLockupViewModelMetadata"><a href="https://www.youtube.com/watch?v=${name.padEnd(11, '_')}">${name}</a>
+    <div class="ytContentMetadataViewModelMetadataRow">${[views, age].filter(Boolean).map((x) => `<span class="ytContentMetadataViewModelMetadataText">${x}</span>`).join('')}</div></div></div></yt-lockup-view-model>`,
+};
+const VIEWS_1 = [['v980K', '980K views', '1d ago'], ['live', '913 watching', ''], ['v0', 'No views', '1m ago'], ['v1.2Ma', '1.2M views', '3y ago'],
+  ['nocount', '', '2d ago'], ['v223', '223', '2h ago'], ['v1.2Mb', '1.2M', '1y ago'], ['v1', '1 view', '5d ago']];
+const VIEWS_2 = [['v3B', '3.1B views', '9y ago'], ['v16B', '16B views', '9y ago'], ['v1.2Mc', '1.2M views', '1h ago'], ['v5K', '5K', '4w ago'], ['live2', '4 waiting', '']];
+
+async function checkViewsOrder(browser, check, { settle, seen, boxes, dom }) {
+  const counted = (names) => names.filter((n) => /^v\d/.test(n));
+  for (const [file, card] of Object.entries(VIEW_CARDS)) {
+    const t = (name) => `${file}: most viewed: ${name}`;
+    const cards = (list) => list.map((c) => card(...c)).join('');
+    const bare = (name) => card(name, '9M views', '1h ago').replace(`data-test="${name}"`, '');
+    const traps = `<ytd-shelf-renderer data-test="my-shelf">${bare('s')}</ytd-shelf-renderer><ytd-ad-slot-renderer data-test="my-ad">${bare('a')}</ytd-ad-slot-renderer>
+      ${card('my-list', '9M views', '1h ago').replace('</a>', '</a><yt-collections-stack></yt-collections-stack>')}
+      <ytd-channel-renderer data-test="my-channel" style="display:block">9M subscribers</ytd-channel-renderer>`;
+    const more = '<ytd-continuation-item-renderer data-test="more" style="display:block;height:40px"></ytd-continuation-item-renderer>';
+    const html = fs.readFileSync(path.join(__dirname, 'fixtures', file), 'utf8')
+      .replace(/<\/ytd-item-section-renderer>/, `</ytd-item-section-renderer>${section(traps + cards(VIEWS_1))}${more}`);
+    const open = async (sync, body = html) => {
+      const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+      await loadWithContentScript(page, ROW_URL, body, { cardWidth: 200, ...sync });
+      return page;
+    };
+    const set = (page, o) => page.evaluate((x) => chrome.storage.sync.set(x), o);
+    const SORTED = ['v1.2Ma', 'v1.2Mb', 'v980K', 'v223', 'v1', 'v0'];
+
+    const page = await open({});
+    const before = await boxes(page);
+    const domBefore = await dom(page);
+    await set(page, { order: 'views' });
+    let now = await seen(page);
+    check(t('highest first, ties in YouTube\'s order, No views last'), now.slice(0, 6), SORTED);
+    // Full-row items and cells separately: a cell may fill a gap above a full row.
+    const rest = now.slice(6);
+    check(t('what has no count comes after, in YouTube\'s order'),
+      [['my-list', 'live', 'nocount'], ['my-shelf', 'my-ad', 'my-channel']].map((names) => rest.filter((n) => names.includes(n))),
+      [['my-list', 'live', 'nocount'], ['my-shelf', 'my-ad', 'my-channel']]);
+    check(t('load more is last'), now.at(-1), 'more');
+    check(t('nothing is lost'), [...now].sort(), [...domBefore].sort());
+    check(t("YouTube's elements stay put"), await dom(page), domBefore);
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `views-${file}.png`), fullPage: true });
+
+    await page.evaluate((h) => document.querySelector('ytd-section-list-renderer > #contents > ytd-continuation-item-renderer')
+      .insertAdjacentHTML('beforebegin', h), section(cards(VIEWS_2)));
+    await settle(page);
+    now = await seen(page);
+    const BOTH = ['v16B', 'v3B', 'v1.2Ma', 'v1.2Mb', 'v1.2Mc', 'v980K', 'v5K', 'v223', 'v1', 'v0'];
+    check(t('a second batch is sorted in, billions too'), now.slice(0, 10), BOTH);
+    check(t('load more is still last'), now.at(-1), 'more');
+    check(t('no endless updates'), await page.evaluate(() => new Promise((done) => {
+      let n = 0;
+      new MutationObserver((m) => { n += m.length; }).observe(document.documentElement, { childList: true, subtree: true, attributes: true });
+      setTimeout(() => done(n), 300);
+    })), 0);
+
+    await set(page, { minViews: 1000, maxAgeDays: 400 });
+    check(t('with the views and age filters'), counted(await seen(page)), ['v1.2Mb', 'v1.2Mc', 'v980K', 'v5K']);
+    await set(page, { minViews: 0, maxAgeDays: 0 });
+    check(t('filters off again'), counted(await seen(page)), BOTH);
+    await set(page, { order: 'newest' });
+    check(t('then Newest first'), (await seen(page)).slice(0, 4), ['v0', 'v1.2Mc', 'v223', 'v980K']);
+
+    for (const order of ['youtube', 'rating', undefined]) {
+      const off = await open({ order: 'views' });
+      check(t(`saved, used on load (then ${order})`), (await seen(off)).slice(0, 6), SORTED);
+      await set(off, { order });
+      check(t(`${order}: YouTube's layout exactly`), await boxes(off), before);
+    }
+    const alone = await open({ order: 'views' }, html.replace(/ytd-section-list-renderer/g, 'x-list'));
+    check(t('per-section grid'), counted(await seen(alone)), SORTED);
+  }
 }
 
 // Ages in other languages. Each row is [English, plain texts, finished streams];
