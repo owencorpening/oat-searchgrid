@@ -34,4 +34,8 @@ jobs:
           node-version: 24
       - run: npm run package
       - run: scripts/check-package.sh
+      # The Firefox package: the same files, and Mozilla's own checks.
+      - run: npm run package:firefox
+      - run: scripts/check-package.sh dist/search-grid-*-firefox.zip
+      - run: npm run lint:firefox
       - run: npm run test:release
