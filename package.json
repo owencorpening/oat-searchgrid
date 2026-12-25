@@ -1,6 +1,6 @@
 {
   "name": "oat-searchgrid",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "description": "Search Grid & Recency Filter for YouTube — Chrome MV3 extension",
   "private": true,
   "scripts": {
