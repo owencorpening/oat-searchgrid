@@ -379,6 +379,7 @@ async function checkAgeRow(browser) {
   check('popup: length and views', await limits(page), [20, 4.5, 1000]);
   await page.fill('#longerThan', '20');
   await page.click('#save');
+  await page.waitForTimeout(2100); // an earlier "Saved" must not clear it
   check('popup: lengths that rule each other out are not saved', [await limits(page),
     await page.locator('#status').textContent()], [[20, 4.5, 1000], 'Not saved: no video is longer than 20 and shorter than 20 minutes.']);
   for (const id of ['#shorterThan', '#longerThan', '#minViews']) await page.fill(id, '');

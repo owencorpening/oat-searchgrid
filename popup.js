@@ -31,10 +31,14 @@ agePreset.addEventListener('change', () => {
 // An empty box, a minus or anything unreadable is off.
 const limitIn = (id) => Math.max(0, parseFloat(document.getElementById(id).value) || 0);
 
+// "Saved" goes away by itself; a problem stays until the next Save.
+let statusTimer;
 function showStatus(text, problem = false) {
+  clearTimeout(statusTimer);
   const status = document.getElementById('status');
   status.textContent = text;
   status.classList.toggle('problem', problem);
+  if (text && !problem) statusTimer = setTimeout(() => showStatus(''), 2000);
 }
 
 function showHiddenCount(ids) {
@@ -74,6 +78,5 @@ document.getElementById('save').addEventListener('click', () => {
   chrome.storage.sync.set({ cardWidth, maxAgeDays, order, hideShorts, hideShelves, shorterThan, longerThan, minViews }, () => {
     showAge(maxAgeDays);
     showStatus('Saved');
-    setTimeout(() => showStatus(''), 2000);
   });
 });
