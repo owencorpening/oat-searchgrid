@@ -15,6 +15,7 @@ What changed for people who use Search Grid. New entries go under "Unreleased";
 - Hide past streams: a checkbox in the popup for finished live streams. Premieres, live and upcoming videos stay. Off by default.
 - Hide channel: a second button on each video hides everything from its channel, in search results and on the home page, with Undo. The popup lists hidden channels with an Unhide button each. **Unhide all** is now **Unhide all videos** and leaves channels alone.
 - The age limit and Newest first now also work with YouTube in Spanish, Portuguese, French, German, Hindi, Japanese and Indonesian. Search Grid's own text stays in English.
+- The age limit and Newest first now read the weeks and years YouTube writes in British and Indian English, such as "2 wk ago" and "1 yr ago". Before, those videos had no age and were left alone.
 - Fixed: past live streams and premieres ("Streamed 4y ago") are now hidden by age like any other video. (#41)
 
 ## 1.3.1

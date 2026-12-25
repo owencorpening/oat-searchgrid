@@ -220,7 +220,7 @@ function applyCardWidth(width) {
 function ageInMinutes(text, language = pageLanguage()) {
   if (language !== 'en') return ageInOtherLanguage(text, language);
   const m = text.trim().match(/^(?:(?:streamed|premiered)\s+)?(\d+)\s*(second|sec|s|minute|min|m|hour|hr|h|day|d|week|w|month|mo|year|y)s?\s+ago$/i);
-  if (!m) return null;
+  if (!m) return ageInRegionalEnglish(text);
   const n = parseInt(m[1], 10);
   switch (m[2].toLowerCase()) {
     case 'second':
@@ -242,6 +242,16 @@ function ageInMinutes(text, language = pageLanguage()) {
     case 'y':   return n * 365 * 1440;
   }
   return null;
+}
+
+// British and Indian English write weeks and years as "2 wk ago" and "3 yr ago",
+// one or many. Their other short forms ("sec", "min", "hr", "mo") are read above.
+// Only on those pages, and only as written there: docs/ages-by-language.md.
+function ageInRegionalEnglish(text) {
+  if (!/^en-(gb|in)$/i.test(document.documentElement.lang)) return null;
+  const m = text.trim().match(/^(?:(?:streamed|premiered)\s+)?(\d+)\s+(wk|yr)\s+ago$/i);
+  if (!m) return null;
+  return parseInt(m[1], 10) * (m[2].toLowerCase() === 'wk' ? 7 : 365) * 1440;
 }
 
 // The page's language without its region: 'es' for es-ES, es-419 and es-US.
