@@ -70,7 +70,10 @@ function applyCardWidth(width) {
 // ago", "Premiered 2y ago") and count the same. The match covers the whole
 // text, so upcoming ones ("Premieres ...", "Scheduled for ...") and titles
 // that merely contain these words are not read as an age.
-function ageInMinutes(text) {
+// The page's language says which words to expect. Other languages are read by
+// ageInOtherLanguage, and a language not listed there is never guessed at.
+function ageInMinutes(text, language = pageLanguage()) {
+  if (language !== 'en') return ageInOtherLanguage(text, language);
   const m = text.trim().match(/^(?:(?:streamed|premiered)\s+)?(\d+)\s*(second|sec|s|minute|min|m|hour|hr|h|day|d|week|w|month|mo|year|y)s?\s+ago$/i);
   if (!m) return null;
   const n = parseInt(m[1], 10);
@@ -94,6 +97,64 @@ function ageInMinutes(text) {
     case 'y':   return n * 365 * 1440;
   }
   return null;
+}
+
+// The page's language without its region: 'es' for es-ES, es-419 and es-US.
+// A page that doesn't say is read as English.
+function pageLanguage() {
+  return (document.documentElement.lang || 'en').toLowerCase().split('-')[0];
+}
+
+// How YouTube writes ages in other languages. Sources, dates and what was not
+// seen on YouTube: docs/ages-by-language.md. "shape" matches the whole text and
+// captures the number and the unit. "units" holds the short and long words for
+// second, minute, hour, day, week, month and year, in that order. They must
+// match exactly, because look-alikes differ by language: "m" is a month in
+// Spanish, and "h" is an hour in Spanish but a day in Indonesian. Finished
+// streams are covered; the wording for premieres could not be confirmed.
+const UNIT_MINUTES = [0, 1, 60, 1440, 7 * 1440, 30 * 1440, 365 * 1440];
+const AGE_LANGUAGES = {
+  es: {
+    shape: /^(?:(?:emitido|transmitido)\s+)?hace\s+(\d+)\s+(\S+)$/i,
+    units: ['s segundo segundos', 'min minuto minutos', 'h hora horas', 'd día días',
+      'sem. semana semanas', 'm mes meses', 'a año años'],
+  },
+  pt: {
+    shape: /^(?:transmitido\s+)?há\s+(\d+)\s+(\S+)$/i,
+    units: ['s seg. segundo segundos', 'min min. minuto minutos', 'h hora horas', 'dia dias',
+      'sem. semana semanas', 'mês meses', 'ano anos'],
+  },
+  fr: {
+    shape: /^(?:diffusée?\s+)?il\s+y\s+a\s+(\d+)\s+(\S+)$/i,
+    units: ['s seconde secondes', 'min minute minutes', 'h heure heures', 'j jour jours',
+      'sem. semaine semaines', 'm. mois', 'a an ans'],
+  },
+  de: {
+    shape: /^vor\s+(\d+)\s+(\S+)(?:\s+gestreamt)?$/i,
+    units: ['sek. sekunde sekunden', 'min. minute minuten', 'std. stunde stunden', 'tag tagen',
+      'woche wochen', 'monat monaten', 'jahr jahren'],
+  },
+  hi: {
+    shape: /^(\d+)\s+(\S+)\s+पहले(?:\s+स्ट्रीम\s+किया\s+गया)?$/,
+    units: ['से॰ सेकंड', 'मि॰ मिनट', 'घं॰ घंटे', 'दिन', 'सप्ताह', 'माह', 'वर्ष'],
+  },
+  ja: {
+    shape: /^(\d+)\s*(\S+)前(?:\s*に配信済み)?$/,
+    units: ['秒', '分', '時間', '日', '週間', 'か月', '年'],
+  },
+  id: {
+    shape: /^(?:streaming\s+)?(\d+)\s+(\S+)(?:\s+yang)?\s+lalu$/i,
+    units: ['dtk detik', 'mnt menit', 'jam', 'h hari', 'mgg minggu', 'bln bulan', 'thn tahun'],
+  },
+};
+
+function ageInOtherLanguage(text, language) {
+  if (!Object.hasOwn(AGE_LANGUAGES, language)) return null;
+  const { shape, units } = AGE_LANGUAGES[language];
+  const m = text.normalize('NFC').trim().match(shape);
+  if (!m) return null;
+  const unit = units.findIndex((words) => words.split(' ').includes(m[2].toLowerCase()));
+  return unit === -1 ? null : parseInt(m[1], 10) * UNIT_MINUTES[unit];
 }
 
 // The saved setting in whole minutes. 0 means the filter is off, which is

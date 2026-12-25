@@ -509,6 +509,169 @@ async function checkOrder(browser) {
   return results;
 }
 
+// Ages in other languages. Each row is [English, plain texts, finished streams];
+// every text must give the minutes the English one gives. The texts are what
+// YouTube showed, or CLDR where docs/ages-by-language.md says so.
+const LANGUAGES = {
+  es: { pages: ['es-ES', 'es-419', 'es-US'], ages: [
+    ['16 seconds ago', ['hace 16 s', 'hace 16 segundos'], []],
+    ['3 minutes ago', ['hace 3 min', 'hace 3 minutos'], ['Emitido hace 3 min']],
+    ['7 hours ago', ['hace 7 h', 'hace 7 horas'], ['Emitido hace 7 h', 'Transmitido hace 7 horas']],
+    ['3 days ago', ['hace 3 d', 'hace 3 días', 'hace 3 di\u0301as'], ['Emitido hace 3 d', 'Transmitido hace 3 días']],
+    ['2 weeks ago', ['hace 2 sem.', 'hace 2 semanas'], ['Emitido hace 2 sem.', 'Transmitido hace 2 sem.']],
+    ['1 month ago', ['hace 1 m', 'hace 1 mes'], ['Emitido hace 1 m']],
+    ['3 months ago', ['hace 3 m', 'hace 3 meses'], ['Emitido hace 3 m', 'Transmitido hace 3 m']],
+    ['4 years ago', ['hace 4 a', 'hace 4 años'], ['Emitido hace 4 a']],
+  ], no: ['4,1 M', '29 usuarios', '4 en espera', 'Programado para el 28/12/26, 3:00', 'Emitido', 'hace 3 meses y pico',
+    'Emitido hace 3 d: el partido', 'Estrenado hace 3 d', 'hace 3 mo', 'hace 3 constructor', '3 days ago', 'vor 3 Tagen'] },
+  pt: { pages: ['pt-BR', 'pt-PT'], ages: [
+    ['16 seconds ago', ['há 16 s', 'há 16 seg.', 'há 16 segundos'], []],
+    ['3 minutes ago', ['há 3 min.', 'há 3 min', 'há 3 minutos'], ['Transmitido há 3 min.']],
+    ['7 hours ago', ['há 7 h', 'há 7 horas'], ['Transmitido há 7 h']],
+    ['3 days ago', ['há 3 dias'], ['Transmitido há 3 dias']],
+    ['2 weeks ago', ['há 2 sem.', 'há 2 semanas'], ['Transmitido há 2 sem.']],
+    ['1 month ago', ['há 1 mês'], ['Transmitido há 1 mês']],
+    ['3 months ago', ['há 3 meses'], ['Transmitido há 3 meses']],
+    ['4 years ago', ['há 4 anos'], ['Transmitido há 4 anos']],
+  ], no: ['306 mil', '29 assistindo', 'Programado para 28/12/2026, 03:00', 'há 3 m', 'hace 3 m', 'Estreou há 3 dias'] },
+  fr: { pages: ['fr-FR', 'fr-CA'], ages: [
+    ['16 seconds ago', ['il y a 16 s', 'il y a 16 secondes'], []],
+    ['3 minutes ago', ['il y a 3 min', 'il y a 3 minutes'], ['Diffusé il y a 3 min']],
+    ['7 hours ago', ['il y a 7 h', 'il y a 7 heures'], ['Diffusé il y a 7 h', 'Diffusée il y a 7 heures']],
+    ['3 days ago', ['il y a 3 j', 'il y a 3 jours', 'il y a 3\u00a0j'], ['Diffusé il y a 3 j', 'Diffusée il y a 3 j']],
+    ['2 weeks ago', ['il y a 2 sem.', 'il y a 2 semaines'], ['Diffusé il y a 2 sem.']],
+    ['1 month ago', ['il y a 1 m.', 'il y a 1 mois'], ['Diffusé il y a 1 m.']],
+    ['3 months ago', ['il y a 3 m.', 'il y a 3 mois'], ['Diffusée il y a 3 m.']],
+    ['4 years ago', ['il y a 4 a', 'il y a 4 ans'], ['Diffusé il y a 4 a']],
+  ], no: ['11 k', '29 spectateurs', 'Planifié pour le 28/12/2026 03:00', 'il y a 3 d', 'il y a 3 m'] },
+  de: { pages: ['de-DE'], ages: [
+    ['16 seconds ago', ['vor 16 Sek.', 'vor 16 Sekunden'], []],
+    ['3 minutes ago', ['vor 3 Min.', 'vor 3 Minuten'], ['vor 3 Min. gestreamt']],
+    ['7 hours ago', ['vor 7 Std.', 'vor 7 Stunden'], ['vor 7 Std. gestreamt']],
+    ['1 day ago', ['vor 1 Tag'], ['vor 1 Tag gestreamt']],
+    ['3 days ago', ['vor 3 Tagen'], ['vor 3 Tagen gestreamt']],
+    ['2 weeks ago', ['vor 2 Wochen'], ['vor 2 Wochen gestreamt']],
+    ['1 month ago', ['vor 1 Monat'], ['vor 1 Monat gestreamt']],
+    ['3 months ago', ['vor 3 Monaten', 'vor 3\u00a0Monaten'], ['vor 3\u00a0Monaten gestreamt']],
+    ['4 years ago', ['vor 4 Jahren'], ['vor 4 Jahren gestreamt']],
+  ], no: ['11.937', '1306 aktive Zuschauer', 'Geplant für: 28.12.26, 03:00', 'vor 3 m', 'vor 3 Mo.', 'gestreamt'] },
+  hi: { pages: ['hi-IN'], ages: [
+    ['16 seconds ago', ['16 से॰ पहले', '16 सेकंड पहले'], []],
+    ['3 minutes ago', ['3 मि॰ पहले', '3 मिनट पहले'], ['3 मि॰ पहले स्ट्रीम किया गया']],
+    ['7 hours ago', ['7 घं॰ पहले', '7 घंटे पहले'], ['7 घं॰ पहले स्ट्रीम किया गया']],
+    ['3 days ago', ['3 दिन पहले'], ['3 दिन पहले स्ट्रीम किया गया']],
+    ['2 weeks ago', ['2 सप्ताह पहले'], ['2 सप्ताह पहले स्ट्रीम किया गया']],
+    ['3 months ago', ['3 माह पहले'], ['3 माह पहले स्ट्रीम किया गया']],
+    ['4 years ago', ['4 वर्ष पहले'], ['4 वर्ष पहले स्ट्रीम किया गया']],
+  ], no: ['26\u00a0हज़ार', 'दर्शकों की संख्या: 109', '28/12/26, 3:00 के लिए शेड्यूल किया गया है', '3 मा॰ पहले'] },
+  ja: { pages: ['ja-JP'], ages: [
+    ['16 seconds ago', ['16 秒前'], []],
+    ['3 minutes ago', ['3 分前', '3分前'], ['3 分前 に配信済み']],
+    ['7 hours ago', ['7 時間前'], ['7 時間前 に配信済み']],
+    ['3 days ago', ['3 日前'], ['3 日前 に配信済み']],
+    ['2 weeks ago', ['2 週間前'], ['2 週間前 に配信済み']],
+    ['3 months ago', ['3 か月前'], ['3 か月前 に配信済み']],
+    ['4 years ago', ['4 年前'], ['4 年前 に配信済み']],
+  ], no: ['30万', '1220 人が視聴中', '2026/12/28 3:00 に公開予定', '3 月前', '3 時前'] },
+  id: { pages: ['id-ID'], ages: [
+    ['16 seconds ago', ['16 dtk lalu', '16 detik yang lalu'], []],
+    ['3 minutes ago', ['3 mnt lalu', '3 menit yang lalu'], ['Streaming 3 mnt lalu']],
+    ['7 hours ago', ['7 jam lalu', '7 jam yang lalu'], ['Streaming 7 jam lalu']],
+    ['7 days ago', ['7 h lalu', '7 hari yang lalu'], ['Streaming 7 h lalu', 'Streaming 7 hari yang lalu']],
+    ['3 days ago', ['3 h lalu'], ['Streaming 3 h lalu']],
+    ['2 weeks ago', ['2 mgg lalu', '2 minggu yang lalu'], ['Streaming 2 mgg lalu']],
+    ['3 months ago', ['3 bln lalu', '3 bulan yang lalu'], ['Streaming 3 bln lalu']],
+    ['4 years ago', ['4 thn lalu', '4 tahun yang lalu'], ['Streaming 4 thn lalu']],
+  ], no: ['11 rb', '29 sedang menonton', 'Tayang 28/12/26, 03.00', '3 m lalu', '3 d lalu'] },
+};
+
+async function checkLanguages(browser) {
+  const results = [];
+  const check = (test, got, expect) => results.push({
+    test, ok: JSON.stringify(got) === JSON.stringify(expect), got: JSON.stringify(got), expect: JSON.stringify(expect) });
+  const settle = (page) => page.evaluate(() => new Promise((done) =>
+    requestAnimationFrame(() => requestAnimationFrame(done))));
+  const open = async (lang, body, sync = {}) => {
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    await loadWithContentScript(page, ROW_URL, body.replace(/<html[^>]*>/, lang === null ? '<html>' : `<html lang="${lang}">`),
+      { cardWidth: 200, ...sync });
+    return page;
+  };
+  // The words themselves. One page, switched from language to language.
+  const words = await open('en', '<!doctype html><html><body></body></html>');
+  const minutes = (lang, texts) => words.evaluate(([l, list]) => {
+    if (l === null) document.documentElement.removeAttribute('lang');
+    else document.documentElement.lang = l;
+    return list.map((t) => ageInMinutes(t));
+  }, [lang, texts]);
+  const read = async (lang, texts) => (await minutes(lang, texts)).filter((a) => a !== null);
+  for (const [code, { pages, ages, no }] of Object.entries(LANGUAGES)) {
+    const same = await minutes('en', ages.map(([en]) => en));
+    for (const lang of pages) {
+      for (const [i, [en, plain, streamed]] of ages.entries()) {
+        const texts = [...plain, ...streamed];
+        check(`${lang}: ${en}: ${texts.join(' | ')}`, await minutes(lang, texts), texts.map(() => same[i]));
+      }
+      check(`${lang}: other texts are not ages`, await read(lang, no), []);
+    }
+    const others = Object.entries(LANGUAGES).filter(([c]) => c !== code).flatMap(([, l]) => l.ages.flatMap(([, p]) => p));
+    check(`${code}: no other language's ages are read`, await read(pages[0], others), []);
+  }
+  const all = Object.values(LANGUAGES).flatMap(({ ages }) => ages.flatMap(([, p, s]) => [...p, ...s]));
+  for (const lang of ['ko-KR', 'it', 'constructor']) {
+    check(`${lang}: unknown language is left alone`, await read(lang, [...all, '3 days ago']), []);
+  }
+  for (const lang of ['en', 'en-GB', 'EN-us', null]) {
+    check(`${lang || 'no language'}: English as before`, await minutes(lang, AGE_CASES.map(([t]) => t)), AGE_CASES.map(([, age]) => age));
+    check(`${lang || 'no language'}: English reads nothing else`, await read(lang, all), []);
+  }
+
+  // The grid, signed in and signed out: Week, Newest first, a second batch, off.
+  const hiddenNames = (page) => page.evaluate(() => [...document.querySelectorAll('[data-test]')]
+    .filter((el) => el.dataset.test.startsWith('x') && getComputedStyle(el).display === 'none').map((el) => el.dataset.test));
+  const boxes = (page) => page.evaluate(() => [...document.querySelectorAll('[data-test]')].map((el) => {
+    const r = el.getBoundingClientRect();
+    return [el.dataset.test, r.left, r.top, r.width, r.height, el.style.order, el.style.display];
+  }));
+  const inOrder = (page) => page.evaluate(() => [...document.querySelectorAll('[data-test^="x"]')]
+    .map((el) => ({ name: el.dataset.test, r: el.getBoundingClientRect() })).filter(({ r }) => r.height > 0)
+    .sort((a, b) => a.r.top - b.r.top || a.r.left - b.r.left).map(({ name }) => name));
+  const grids = Object.values(LANGUAGES).flatMap((l) => Object.keys(ORDER_CARDS).map((file) => [l, file]));
+  const checkGrid = async ([{ pages, ages }, file]) => {
+    const t = (name) => `${pages[0]}, ${file}: ${name}`;
+    const card = ORDER_CARDS[file];
+    const text = (en, streamed) => ages.find(([e]) => e === en)[streamed ? 2 : 1][0];
+    const sec = (list) => section(list.map(([n, a]) => card(n, a)).join(''));
+    const html = fs.readFileSync(path.join(__dirname, 'fixtures', file), 'utf8').replace(/<\/ytd-item-section-renderer>/,
+      '</ytd-item-section-renderer>' + sec([['xyear', text('4 years ago')], ['xday', text('3 days ago')], ['xlive', ''],
+        ['xmonthStream', text('3 months ago', true)], ['xhour', text('7 hours ago')], ['xmin', text('3 minutes ago')]]));
+    const page = await open(pages[0], html);
+    const before = await boxes(page);
+    await page.evaluate(() => chrome.storage.sync.set({ maxAgeDays: 7 }));
+    check(t('Week hides'), await hiddenNames(page), ['xyear', 'xmonthStream']);
+    check(t('the count'), await page.evaluate(() => document.querySelector('.yt-grid-age-count').textContent), '2 hidden');
+    await page.evaluate(() => chrome.storage.sync.set({ maxAgeDays: 0, order: 'newest' }));
+    check(t('newest first'), await inOrder(page), ['xmin', 'xhour', 'xday', 'xmonthStream', 'xyear', 'xlive']);
+    await page.evaluate(() => chrome.storage.sync.set({ order: 'youtube' }));
+    check(t('off again: the same layout'), await boxes(page), before);
+    await page.evaluate(() => chrome.storage.sync.set({ maxAgeDays: 7, order: 'newest' }));
+    await page.evaluate((h) => document.querySelector('ytd-section-list-renderer > #contents').insertAdjacentHTML('beforeend', h),
+      sec([['x2week', text('2 weeks ago')], ['x2hour', text('7 hours ago', true)]]));
+    await settle(page);
+    check(t('a second batch'), [await hiddenNames(page), await inOrder(page)],
+      [['xyear', 'xmonthStream', 'x2week'], ['xmin', 'xhour', 'x2hour', 'xday', 'xlive']]);
+    check(t('no endless updates'), await page.evaluate(() => new Promise((done) => {
+      let n = 0;
+      new MutationObserver((m) => { n += m.length; }).observe(document.documentElement, { childList: true, subtree: true, attributes: true });
+      setTimeout(() => done(n), 300);
+    })), 0);
+    await page.context().close();
+  };
+  // Four at a time: quicker, without filling the memory with pages.
+  await Promise.all([1, 2, 3, 4].map(async () => { while (grids.length) await checkGrid(grids.shift()); }));
+  return results;
+}
+
 // Hide Shorts and Hide suggestion shelves, on fixtures/shelves.html.
 async function checkKinds(browser) {
   const results = [];
@@ -688,6 +851,13 @@ async function main() {
     checks++;
     console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
     if (!r.ok) failures.push(`newest first: ${r.test}: expected ${r.expect}, got ${r.got}`);
+  }
+
+  console.log('\nother languages');
+  for (const r of await alone(checkLanguages)) {
+    checks++;
+    console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
+    if (!r.ok) failures.push(`other languages: ${r.test}: expected ${r.expect}, got ${r.got}`);
   }
 
   console.log('\nhide Shorts and shelves');
