@@ -46,7 +46,25 @@
       <input type="number" id="maxAgeDays" min="1" step="1">
     </label>
   </div>
-  <div class="hint">Filters the results YouTube has loaded. Also in the row above search results.</div>
+  <label>Hide videos newer than
+    <select id="newerPreset">
+      <option value="0">Off</option>
+      <option value="60">Hour</option>
+      <option value="1440">Day</option>
+      <option value="10080">Week</option>
+      <option value="43200">Month</option>
+      <option value="525600">Year</option>
+      <option value="custom">Custom</option>
+    </select>
+  </label>
+  <div id="customNewer" hidden>
+    <label>Days
+      <input type="number" id="minAgeDays" min="1" step="1">
+    </label>
+  </div>
+  <div class="hint">Filters the results YouTube has loaded. Use both for a range. YouTube rounds ages ("1 year ago" can be almost two), so the edges are approximate.</div>
+  <label class="check"><input type="checkbox" id="hideStreams"> Hide past streams</label>
+  <div class="hint">Finished live streams. Live, upcoming and premiered videos stay.</div>
 
   <div class="pair">
     <label>Longer than (min)

@@ -18,6 +18,11 @@ A free Chrome extension for YouTube:
   Week, Month and Year. One click hides anything older, on search results
   and on the home page. The row says how many are hidden and can show them
   again. Any other number of days can be set in the popup. Off by default.
+- **Newer than, or a range.** The popup can also hide videos newer than an
+  age. With both limits set you get a range, and the row says it in words, such
+  as "1 week to 1 year old". Off by default.
+- **Hide past streams.** A checkbox in the popup hides finished live streams,
+  on search results and the home page. Off by default.
 - **Newest first.** Set **Order** in the popup to sort the search results
   loaded so far by the age YouTube shows. More results are sorted in as they
   load. Off by default, which keeps YouTube's own order.
@@ -39,9 +44,10 @@ A free Chrome extension for YouTube:
   as usual; the recency filter then hides anything older than your limit
   from what's left.
 
-The card width, the age limit, length and views, the order and the two checkboxes are all in the toolbar popup, where they
+The card width, the age limit, length and views, the order and the checkboxes are all in the toolbar popup, where they
 apply as soon as you press **Save**. The row and the popup share one age
-limit.
+limit. If you click an age in the row that is shorter than your "newer than"
+limit, nothing could match, so that limit is turned off and the row says so.
 
 **[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/search-grid-recency-filte/ljghjhddjnnnjmaakpimcbidjckddgdf)**
 
@@ -67,6 +73,16 @@ English that covers streams, but not a premiere YouTube labels as one. Only
 streams that are live now and items with no date, such as upcoming videos
 and Shorts shelves, are always shown.
 
+Those rounded ages make the edges of a range approximate too. "1y ago" covers
+almost two years and counts as 365 days, so a range up to 1 year includes a
+video from 23 months ago, and "newer than 400 days" hides it. The popup won't
+save a range that no YouTube age can fall in, such as 100 to 110 days.
+
+**Hide past streams** goes by YouTube's label ("Streamed 4y ago"), in the same
+eight languages. Premieres stay: they are uploaded videos, not streams. Streams
+that are live now or upcoming stay as well, and so does a finished stream if
+YouTube shows its age without that label.
+
 Length and views are read from the badge and the text on each card. A video
 that shows neither, a live or upcoming one, a playlist or a Short is left alone.
 Views are YouTube's rounded numbers ("1.2K"). Lengths work in any language;
@@ -81,7 +97,7 @@ newer ones go in above that group, so you may need to scroll back up to see
 them; the card you're looking at stays where it is. Only what you see changes:
 the Tab key and screen readers still follow YouTube's order.
 
-The two checkboxes only affect search results, not the home page. **Hide
+**Hide Shorts** and **Hide suggestion shelves** only affect search results, not the home page. **Hide
 Shorts** goes by links: an item whose video links are all Shorts is hidden, so
 a normal video with "shorts" in its title stays. With it on, YouTube's own
 Shorts filter shows nothing. **Hide suggestion shelves** hides every other row
@@ -348,6 +364,9 @@ mistaken for an oversight later.
   Hide channel. The links on real cards, including videos by two channels,
   were read on one live signed-out search (2026-12-24). The finished feature
   is covered by the tests only.
+  Newer than, ranges and Hide past streams. Checked on one live
+  signed-out search in English (2026-12-24), with later results and off; the
+  other languages and the home page are covered by the tests.
 
 ## Trademark
 

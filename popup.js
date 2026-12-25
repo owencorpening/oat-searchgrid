@@ -1,32 +1,48 @@
-// maxAgeDays: the Hour preset is 1/24. The last three: 0 = off.
+// maxAgeDays and minAgeDays: the Hour preset is 1/24. A number that is 0 is off.
 const DEFAULTS = {
   cardWidth: 320, maxAgeDays: 0, order: 'youtube', hideShorts: false, hideShelves: false,
-  shorterThan: 0, longerThan: 0, minViews: 0,
+  shorterThan: 0, longerThan: 0, minViews: 0, minAgeDays: 0, hideStreams: false,
 };
 const LIMITS = ['shorterThan', 'longerThan', 'minViews'];
 
-const agePreset = document.getElementById('agePreset');
-const customAge = document.getElementById('customAge');
-const maxAgeInput = document.getElementById('maxAgeDays');
-
-// The menu's values are minutes. A saved age that isn't one of them is Custom.
-function showAge(days) {
-  const minutes = days > 0 ? Math.round(days * 1440) : 0;
-  const preset = [...agePreset.options].find((o) => o.value === String(minutes));
-  agePreset.value = preset ? preset.value : 'custom';
-  maxAgeInput.value = preset ? '' : days;
-  customAge.hidden = !!preset;
+// The two age menus. Their values are minutes; a saved age that isn't one of
+// them is Custom, in days.
+function ageMenu(presetId, customId, daysId) {
+  const [preset, custom, input] = [presetId, customId, daysId].map((id) => document.getElementById(id));
+  preset.addEventListener('change', () => {
+    custom.hidden = preset.value !== 'custom';
+    if (!custom.hidden) input.focus();
+  });
+  return {
+    show(days) {
+      const minutes = days > 0 ? Math.round(days * 1440) : 0;
+      const option = [...preset.options].find((o) => o.value === String(minutes));
+      preset.value = option ? option.value : 'custom';
+      input.value = option ? '' : days;
+      custom.hidden = !!option;
+    },
+    chosen() {
+      if (preset.value !== 'custom') return Number(preset.value) / 1440;
+      return Math.max(0, parseInt(input.value, 10) || 0);
+    },
+    words() {
+      if (preset.value !== 'custom') return '1 ' + preset.selectedOptions[0].textContent.toLowerCase();
+      return this.chosen() === 1 ? '1 day' : this.chosen() + ' days';
+    },
+  };
 }
+const oldest = ageMenu('agePreset', 'customAge', 'maxAgeDays');
+const newest = ageMenu('newerPreset', 'customNewer', 'minAgeDays');
 
-function chosenAge() {
-  if (agePreset.value !== 'custom') return Number(agePreset.value) / 1440;
-  return Math.max(0, parseInt(maxAgeInput.value, 10) || 0);
+// Whether YouTube has an age between the two, in days. Past a month it writes
+// whole months (30 days here) or years (365), so 100 to 110 days has none.
+// Weeks are allowed to run to 8, further than YouTube takes them.
+function someAgeBetween(from, to) {
+  if (from > to) return false;
+  if (from <= 30) return true;
+  const steps = [...[5, 6, 7, 8].map((n) => n * 7), ...Array.from({ length: 11 }, (_, i) => (i + 2) * 30)];
+  return steps.some((days) => days >= from && days <= to) || Math.floor(to / 365) * 365 >= from;
 }
-
-agePreset.addEventListener('change', () => {
-  customAge.hidden = agePreset.value !== 'custom';
-  if (!customAge.hidden) maxAgeInput.focus();
-});
 
 // An empty box, a minus or anything unreadable is off.
 const limitIn = (id) => Math.max(0, parseFloat(document.getElementById(id).value) || 0);
@@ -77,7 +93,9 @@ function unhideChannel(id) {
 document.addEventListener('DOMContentLoaded', () => {
   chrome.storage.sync.get(DEFAULTS, (s) => {
     document.getElementById('cardWidth').value = s.cardWidth;
-    showAge(s.maxAgeDays);
+    oldest.show(s.maxAgeDays);
+    newest.show(s.minAgeDays);
+    document.getElementById('hideStreams').checked = s.hideStreams === true;
     document.getElementById('order').value = s.order === 'newest' ? 'newest' : 'youtube';
     document.getElementById('hideShorts').checked = s.hideShorts === true;
     document.getElementById('hideShelves').checked = s.hideShelves === true;
@@ -95,17 +113,26 @@ document.getElementById('unhide').addEventListener('click', () => {
 
 document.getElementById('save').addEventListener('click', () => {
   const cardWidth = parseInt(document.getElementById('cardWidth').value, 10) || DEFAULTS.cardWidth;
-  const maxAgeDays = chosenAge();
+  const maxAgeDays = oldest.chosen();
+  const minAgeDays = newest.chosen();
+  const hideStreams = document.getElementById('hideStreams').checked;
   const order = document.getElementById('order').value;
   const hideShorts = document.getElementById('hideShorts').checked;
   const hideShelves = document.getElementById('hideShelves').checked;
   const [shorterThan, longerThan, minViews] = LIMITS.map(limitIn);
+  if (maxAgeDays && minAgeDays && !someAgeBetween(minAgeDays, maxAgeDays)) {
+    showStatus(minAgeDays > maxAgeDays
+      ? `Not saved: hiding videos newer than ${newest.words()} and older than ${oldest.words()} leaves none.`
+      : `Not saved: YouTube rounds ages, and none falls between ${minAgeDays} and ${maxAgeDays} days.`, true);
+    return;
+  }
   if (shorterThan && longerThan >= shorterThan) {
     showStatus('Not saved: no video is longer than ' + longerThan + ' and shorter than ' + shorterThan + ' minutes.', true);
     return;
   }
-  chrome.storage.sync.set({ cardWidth, maxAgeDays, order, hideShorts, hideShelves, shorterThan, longerThan, minViews }, () => {
-    showAge(maxAgeDays);
+  chrome.storage.sync.set({ cardWidth, maxAgeDays, order, hideShorts, hideShelves, shorterThan, longerThan, minViews, minAgeDays, hideStreams }, () => {
+    oldest.show(maxAgeDays);
+    newest.show(minAgeDays);
     showStatus('Saved');
   });
 });

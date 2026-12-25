@@ -354,7 +354,7 @@ async function checkAgeRow(browser) {
   page = await popup({ maxAgeDays: 45, cardWidth: 260 });
   await page.click('#save');
   check('popup: Save keeps a custom age', await page.evaluate(() => window.saved), { maxAgeDays: 45, cardWidth: 260, order: 'youtube', hideShorts: false, hideShelves: false,
-    shorterThan: 0, longerThan: 0, minViews: 0 });
+    shorterThan: 0, longerThan: 0, minViews: 0, minAgeDays: 0, hideStreams: false });
   await page.selectOption('#order', { label: 'Newest first' });
   await page.click('#save');
   check('popup: Newest first', await page.evaluate(() => window.saved.order), 'newest');
@@ -1096,6 +1096,161 @@ async function checkChannels(browser) {
   return results;
 }
 
+// Newer than, a range, and past streams (content.js, popup), on both search
+// layouts and the home page. Each card: name, age text.
+const RANGE_CARDS = [['h2', '2h ago'], ['d3', '3d ago'], ['w1', '1 week ago'], ['s2w', 'Streamed 2w ago'], ['mo2', '2mo ago'],
+  ['p1y', 'Premiered 1y ago'], ['y1', '1y ago'], ['s4y', 'Streamed 4y ago'], ['live', '913 watching'], ['soon', 'Scheduled for 1/2/27, 9:00 AM'], ['none', '']];
+
+async function checkRange(browser) {
+  const results = [];
+  const check = (test, got, expect) => results.push({
+    test, ok: JSON.stringify(got) === JSON.stringify(expect), got: JSON.stringify(got), expect: JSON.stringify(expect) });
+  const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  const hidden = (page) => page.evaluate(() => [...document.querySelectorAll('[data-ch]')]
+    .filter((el) => el.getClientRects().length === 0).map((el) => el.dataset.ch));
+  const set = (page, sync) => page.evaluate((s) => chrome.storage.sync.set(s), sync);
+  const row = (page) => page.evaluate(() => ['.yt-grid-age-custom', '.yt-grid-age-count', '.yt-grid-age-toggle', '.yt-grid-age-note', '.yt-grid-age[aria-pressed="true"]']
+    .map((sel) => document.querySelector('.yt-grid-ages ' + sel)).map((el) => (!el || el.hidden ? '' : el.textContent)));
+  const saved = (page) => page.evaluate(() => new Promise((done) => chrome.storage.sync.get({}, done)));
+  const OFF = { minAgeDays: 0, maxAgeDays: 0, hideStreams: false };
+
+  await Promise.all(Object.entries(CHANNEL_KINDS).map(async ([file, kind]) => {
+    const t = (name) => `${file.replace('.html', '')}: ${name}`;
+    const onSearch = file !== 'home';
+    const card = (name, age) => kind(name, '').replace('2d ago', age);
+    const cards = RANGE_CARDS.map((c) => card(...c)).join('');
+    const shelf = onSearch ? `<ytd-shelf-renderer data-ch="shelf">${card('inner', '2h ago').replace('data-ch', 'data-in')}</ytd-shelf-renderer>` : '';
+    const html = onSearch ? fs.readFileSync(path.join(__dirname, 'fixtures', file), 'utf8')
+      .replace(/<\/ytd-item-section-renderer>/, `</ytd-item-section-renderer>${section(cards + shelf)}`)
+      : `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>ytd-rich-item-renderer { display: block; height: 100px; }</style></head><body><ytd-rich-grid-renderer>${cards}</ytd-rich-grid-renderer></body></html>`;
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    await loadWithContentScript(page, onSearch ? ROW_URL : 'https://www.youtube.com/', html, { cardWidth: 200 });
+    const boxes = () => page.evaluate(() => [...document.querySelectorAll('[data-ch], [data-test]')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return [r.left, r.top, r.width, r.height, el.getAttribute('style') || null];
+    }));
+    check(t('off by default'), await hidden(page), []);
+    const before = await boxes();
+    const STREAMS = ['s2w', 's4y'];
+    for (const [name, sync, expect, words] of [
+      ['newer than a week', { minAgeDays: 7 }, ['h2', 'd3'], '1 week old or more'],
+      ['newer than an hour', { minAgeDays: 1 / 24 }, [], '1 hour old or more'],
+      ['newer than 10 days', { minAgeDays: 10 }, ['h2', 'd3', 'w1'], '10 days old or more'],
+      ['a week to a year', { minAgeDays: 7, maxAgeDays: 365 }, ['h2', 'd3', 's4y'], '1 week to 1 year old'],
+      ['3 to 60 days', { minAgeDays: 3, maxAgeDays: 60 }, ['h2', 'p1y', 'y1', 's4y'], '3 days to 60 days old'],
+      ['only "1 year ago"', { minAgeDays: 365, maxAgeDays: 365 }, ['h2', 'd3', 'w1', 's2w', 'mo2', 's4y'], '1 year old'],
+      ['past streams', { hideStreams: true }, STREAMS, ''],
+      ['past streams and older than a month', { hideStreams: true, maxAgeDays: 30 }, ['s2w', 'mo2', 'p1y', 'y1', 's4y'], ''],
+      ['a negative value is off', { minAgeDays: -3 }, [], ''],
+    ]) {
+      await set(page, { ...OFF, ...sync });
+      check(t(name), await hidden(page), expect);
+      if (onSearch) {
+        const n = expect.length;
+        const on = sync.minAgeDays !== -3;
+        check(t(`${name}: the row`), (await row(page)).slice(0, 3), [words, on ? `${n} hidden` : '', on && n ? 'Show' : '']);
+      }
+    }
+    await set(page, { ...OFF, minAgeDays: 7, hideStreams: true });
+    if (onSearch) {
+      check(t('no holes'), await page.evaluate(() => {
+        const [a, b, c] = ['w1', 'mo2', 'p1y'].map((n) => document.querySelector(`[data-ch="${n}"]`).getBoundingClientRect());
+        return [a.top === b.top, b.top === c.top, Math.round(b.left - a.left) === Math.round(c.left - b.left), a.left < b.left];
+      }), [true, true, true, true]);
+      await page.getByRole('button', { name: 'Show hidden videos' }).click();
+      check(t('Show'), [await hidden(page), (await row(page))[1]], [[], '4 filtered shown']);
+      await page.getByRole('button', { name: 'Hide filtered videos' }).click();
+    }
+    const more = card('new2', '5m ago') + card('old2', '3mo ago') + card('stream2', 'Streamed 1y ago');
+    await page.evaluate(([h, s]) => document.querySelector(s ? 'ytd-section-list-renderer > #contents' : 'ytd-rich-grid-renderer')
+      .insertAdjacentHTML('beforeend', h), [onSearch ? section(more) : more, onSearch]);
+    await settle(page);
+    check(t('a second batch'), await hidden(page), ['h2', 'd3', ...STREAMS, 'new2', 'stream2']);
+    if (onSearch) check(t('a second batch is counted'), (await row(page))[1], '6 hidden');
+    check(t('no endless updates'), await page.evaluate(() => new Promise((done) => {
+      let n = 0;
+      new MutationObserver((m) => { n += m.length; }).observe(document.body, { childList: true, subtree: true });
+      setTimeout(() => done(n), 300);
+    })), 0);
+    await page.evaluate(() => document.querySelectorAll('[data-ch$="2"]').forEach((el) => { if (['new2', 'old2', 'stream2'].includes(el.dataset.ch)) el.remove(); }));
+    await set(page, OFF);
+    await settle(page);
+    check(t('off again: the same page'), await boxes(), before);
+
+    // The row's presets with a "newer than" limit.
+    if (file === 'signed-in.html') {
+      const press = (name) => page.getByRole('button', { name, exact: true }).click();
+      await set(page, { minAgeDays: 7 });
+      await press('Year');
+      check('presets: Year keeps "newer than"', [await row(page), (await saved(page)).minAgeDays], [['1 week to 1 year old', '3 hidden', 'Show', '', 'Year'], 7]);
+      if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'range.png') });
+      await press('Any');
+      check('presets: Any keeps it too', [(await row(page))[0], (await saved(page)).minAgeDays], ['1 week old or more', 7]);
+      await press('Week');
+      check('presets: Week on a week', (await row(page))[0], '1 week old');
+      await press('Day');
+      check('presets: Day turns it off and says so', [await row(page), (await saved(page)).minAgeDays, await hidden(page)],
+        [['', '7 hidden', 'Show', 'Turned off: hide newer than 1 week', 'Day'], 0, ['d3', 'w1', 's2w', 'mo2', 'p1y', 'y1', 's4y']]);
+      if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'range-off.png') });
+      await press('Month');
+      check('presets: the note goes with the next click', (await row(page))[3], '');
+    }
+    await page.context().close();
+  }));
+
+  // Past streams in every language, against plain ages, from the same list as the ages.
+  const page = await (await browser.newContext()).newPage();
+  await loadWithContentScript(page, ROW_URL, '<!doctype html><html lang="en"><body></body></html>', {});
+  for (const [language, { ages }] of Object.entries(LANGUAGES)) {
+    const read = (texts) => page.evaluate(([l, x]) => x.filter((text) => isPastStream(text, l)), [language, texts]);
+    const plain = ages.flatMap(([, p]) => p), streamed = ages.flatMap(([, , s]) => s);
+    check(`past streams, ${language}`, [await read(streamed), await read(plain)], [streamed, []]);
+  }
+  check('past streams, English', await page.evaluate((x) => x.filter((text) => isPastStream(text, 'en')),
+    ['Streamed 4y ago', 'Streamed 2 hours ago', '4y ago', 'Premiered 4y ago', 'Streamed', 'Streamed live', '913 watching', 'We streamed 4y ago']), ['Streamed 4y ago', 'Streamed 2 hours ago']);
+  check('past streams, a language not listed', await page.evaluate(() => isPastStream('Streamed 4y ago', 'sv')), false);
+
+  // The popup.
+  const p = await (await browser.newContext({ viewport: { width: 264, height: 1000 } })).newPage();
+  const html = fs.readFileSync(path.join(ROOT, 'popup.html'), 'utf8').replace(/<script.*<\/script>/, '');
+  await p.route('https://popup.test/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: html }));
+  await p.addInitScript(() => {
+    window.saved = { minAgeDays: 45, hideStreams: true };
+    window.chrome = { storage: { sync: { get: (d, cb) => cb({ ...d, ...window.saved }), set: (o, cb) => { Object.assign(window.saved, o); cb(); } }, local: { get: (d, cb) => cb(d) } } };
+  });
+  await p.goto('https://popup.test/');
+  await p.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'popup.js'), 'utf8') });
+  await p.evaluate(() => document.dispatchEvent(new Event('DOMContentLoaded')));
+  check('popup shows saved values', await p.evaluate(() => [document.getElementById('newerPreset').value, document.getElementById('minAgeDays').value,
+    document.getElementById('hideStreams').checked, document.getElementById('agePreset').value]), ['custom', '45', true, '0']);
+  const save = async (newer, older) => {
+    for (const [menu, box, v] of [['#newerPreset', '#minAgeDays', newer], ['#agePreset', '#maxAgeDays', older]]) {
+      if (typeof v === 'string') await p.selectOption(menu, { label: v });
+      else { await p.selectOption(menu, 'custom'); await p.fill(box, String(v)); }
+    }
+    await p.evaluate(() => { window.saved = { minAgeDays: 'untouched' }; });
+    await p.click('#save');
+    return [await p.evaluate(() => [window.saved.minAgeDays, window.saved.maxAgeDays].map((v) => (typeof v === 'number' ? Math.round(v * 1440) / 1440 : v))), await p.locator('#status').textContent()];
+  };
+  const ANY = 'Any (show all ages)';
+  const no = (words) => [['untouched', null], 'Not saved: ' + words];
+  check('popup: newer than only', await save('Week', ANY), [[7, 0], 'Saved']);
+  check('popup: a range', await save('Week', 'Year'), [[7, 365], 'Saved']);
+  check('popup: the same age twice', await save('Year', 'Year'), [[365, 365], 'Saved']);
+  check('popup: 3 to 10 days', await save(3, 10), [[3, 10], 'Saved']);
+  check('popup: 85 to 95 days holds "3 months"', await save(85, 95), [[85, 95], 'Saved']);
+  check('popup: 700 to 800 days holds "2 years"', await save(700, 800), [[700, 800], 'Saved']);
+  check('popup: upside down', await save('Year', 'Week'), no('hiding videos newer than 1 year and older than 1 week leaves none.'));
+  check('popup: between two of YouTube\'s ages', await save(100, 110), no('YouTube rounds ages, and none falls between 100 and 110 days.'));
+  check('popup: between two years', await save(400, 700), no('YouTube rounds ages, and none falls between 400 and 700 days.'));
+  if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'range-popup.png') });
+  check('popup: off', await save('Off', ANY), [[0, 0], 'Saved']);
+  await p.uncheck('#hideStreams');
+  await p.click('#save');
+  check('popup: streams off', await p.evaluate(() => window.saved.hideStreams), false);
+  return results;
+}
+
 async function main() {
   const { chromium } = resolvePlaywright();
   const launch = () => chromium.launch({ headless: true, executablePath: CHROME });
@@ -1216,6 +1371,13 @@ async function main() {
     checks++;
     console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
     if (!r.ok) failures.push(`hide channel: ${r.test}: expected ${r.expect}, got ${r.got}`);
+  }
+
+  console.log('\nnewer than, ranges and past streams');
+  for (const r of await alone(checkRange)) {
+    checks++;
+    console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
+    if (!r.ok) failures.push(`range: ${r.test}: expected ${r.expect}, got ${r.got}`);
   }
 
   await browser.close();
