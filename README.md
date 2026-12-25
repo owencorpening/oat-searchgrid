@@ -64,8 +64,8 @@ videos and channels you hid, in your browser.
 doesn't fetch extra ones, so a short limit such as Hour can leave few or
 no videos until you scroll or change YouTube's own filters. It reads
 YouTube's date text ("3d ago", "hace 2 semanas"), so the age limit, Newest
-first and Most viewed only work with YouTube in one of these languages: English, Spanish,
-Portuguese, French, German, Hindi, Japanese or Indonesian. In any other
+first and Most viewed only work with YouTube in one of these languages: English
+(US, British or Indian), Spanish, Portuguese, French, German, Hindi, Japanese or Indonesian. In any other
 language they leave every video alone. Search Grid's own buttons and popup
 are in English. Ages come from YouTube's rounded text, such
 as "5y ago" or "3 weeks ago", so the filter is approximate: "1 hour ago"

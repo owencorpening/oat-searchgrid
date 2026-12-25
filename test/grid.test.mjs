@@ -689,6 +689,30 @@ const LANGUAGES = {
   ], no: ['11 rb', '29 sedang menonton', 'Tayang 28/12/26, 03.00', '3 m lalu', '3 d lalu'] },
 };
 
+// British and Indian English, the same way. "wk" and "yr" are read only there.
+const REGIONAL_ENGLISH = {
+  pages: ['en-GB', 'en-IN'], ages: [
+    ['1 second ago', ['1 sec ago', '1 second ago'], ['Streamed 1 sec ago']],
+    ['16 seconds ago', ['16 sec ago', '16 seconds ago'], ['Streamed 16 sec ago']],
+    ['1 minute ago', ['1 min ago', '1 minute ago'], ['Streamed 1 min ago']],
+    ['3 minutes ago', ['3 min ago', '3 minutes ago'], ['Streamed 3 min ago']],
+    ['1 hour ago', ['1 hr ago', '1 hour ago'], ['Streamed 1 hr ago']],
+    ['7 hours ago', ['7 hr ago', '7 hours ago'], ['Streamed 7 hr ago']],
+    ['1 day ago', ['1 day ago'], ['Streamed 1 day ago']],
+    ['3 days ago', ['3 days ago'], ['Streamed 3 days ago']],
+    ['1w ago', ['1 wk ago', '1 week ago', ' 1\u00a0wk ago\n'], ['Streamed 1 wk ago']],
+    ['2 weeks ago', ['2 wk ago', '2 weeks ago', '2w ago'], ['Streamed 2 wk ago', 'Streamed 2 weeks ago']],
+    ['1 month ago', ['1 mo ago', '1 month ago'], ['Streamed 1 mo ago']],
+    ['3 months ago', ['3 mo ago', '3 months ago'], ['Streamed 3 mo ago']],
+    ['1y ago', ['1 yr ago', '1 year ago'], ['Streamed 1 yr ago']],
+    ['4 years ago', ['4 yr ago', '4 years ago', '4y ago'], ['Streamed 4 yr ago']],
+    ['12 years ago', ['12 yr ago'], ['Streamed 12 yr ago']],
+  ],
+  no: ['2 wks ago', '3 yrs ago', '2 wk. ago', '1 yr. ago', '2wk ago', '2 wk', '1 yr', 'wk ago', '2 wkd ago', '1 yrago', '-1 yr ago', '1.5 yr ago',
+    'in 2 wk', 'Premieres 2 wk ago', 'Scheduled for 1 yr ago', 'Streamed 2 wk ago: the match', 'My 1 yr ago', '2 wk ago today', '1.2M', '2 wk views'],
+};
+const ONLY_REGIONAL = ['1 wk ago', '2 wk ago', '1 yr ago', '4 yr ago', 'Streamed 2 wk ago', 'Streamed 1 yr ago', 'Premiered 1 yr ago'];
+
 async function checkLanguages(browser) {
   const results = [];
   const check = (test, got, expect) => results.push({
@@ -725,9 +749,33 @@ async function checkLanguages(browser) {
   for (const lang of ['ko-KR', 'it', 'constructor']) {
     check(`${lang}: unknown language is left alone`, await read(lang, [...all, '3 days ago']), []);
   }
-  for (const lang of ['en', 'en-GB', 'EN-us', null]) {
+  for (const lang of ['en', 'en-US', 'en-GB', 'en-IN', 'EN-us', null]) {
     check(`${lang || 'no language'}: English as before`, await minutes(lang, AGE_CASES.map(([t]) => t)), AGE_CASES.map(([, age]) => age));
     check(`${lang || 'no language'}: English reads nothing else`, await read(lang, all), []);
+  }
+
+  const american = await minutes('en-US', REGIONAL_ENGLISH.ages.map(([en]) => en));
+  for (const lang of [...REGIONAL_ENGLISH.pages, 'en-gb']) {
+    for (const [i, [en, plain, streamed]] of REGIONAL_ENGLISH.ages.entries()) {
+      const texts = [...plain, ...streamed];
+      check(`${lang}: ${en}: ${texts.join(' | ')}`, await minutes(lang, texts), texts.map(() => american[i]));
+    }
+    check(`${lang}: near misses are not ages`, await read(lang, REGIONAL_ENGLISH.no), []);
+    check(`${lang}: past streams`, await words.evaluate((list) => list.map((t) => isPastStream(t)), ONLY_REGIONAL),
+      [false, false, false, false, true, true, false]);
+  }
+  for (const lang of ['en', 'en-US', 'EN-us', 'en-AU', null, 'es-ES', 'id-ID', 'ko-KR']) {
+    check(`${lang || 'no language'}: "wk" and "yr" are left alone, as before`, await read(lang, ONLY_REGIONAL), []);
+  }
+  // The age row's own buttons, on ages that only these pages write.
+  for (const lang of REGIONAL_ENGLISH.pages) {
+    const page = await open(lang, rowPage(false).replace(rowSection(ROW_AGES), rowSection(['2 wk ago', '3 wk ago', '1 yr ago', 'Streamed 4 yr ago', '3 days ago', ''])));
+    const count = async (name) => {
+      await page.getByRole('button', { name, exact: true }).click();
+      return page.evaluate(() => [...document.querySelectorAll('ytd-video-renderer')].filter((c) => getComputedStyle(c).display === 'none').length);
+    };
+    check(`${lang}: the age row hides`, [await count('Week'), await count('Month'), await count('Year'), await count('Any')], [4, 2, 1, 0]);
+    await page.context().close();
   }
 
   // The grid, signed in and signed out: Week, Newest first, a second batch, off.
@@ -740,7 +788,8 @@ async function checkLanguages(browser) {
   const inOrder = (page) => page.evaluate(() => [...document.querySelectorAll('[data-test^="x"]')]
     .map((el) => ({ name: el.dataset.test, r: el.getBoundingClientRect() })).filter(({ r }) => r.height > 0)
     .sort((a, b) => a.r.top - b.r.top || a.r.left - b.r.left).map(({ name }) => name));
-  const grids = Object.values(LANGUAGES).flatMap((l) => Object.keys(ORDER_CARDS).map((file) => [l, file]));
+  const british = REGIONAL_ENGLISH.pages.map((lang) => ({ ...REGIONAL_ENGLISH, pages: [lang] }));
+  const grids = [...Object.values(LANGUAGES), ...british].flatMap((l) => Object.keys(ORDER_CARDS).map((file) => [l, file]));
   const checkGrid = async ([{ pages, ages }, file]) => {
     const t = (name) => `${pages[0]}, ${file}: ${name}`;
     const card = ORDER_CARDS[file];

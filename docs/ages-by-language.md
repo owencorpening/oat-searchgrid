@@ -1,7 +1,7 @@
 # How YouTube writes ages, by language
 
 The word lists in `content.js` (`AGE_LANGUAGES`) come from this page. Checked
-2026-12-24.
+2026-12-24, and British and Indian English on 2026-12-25.
 
 **Sources**
 
@@ -38,6 +38,31 @@ only from CLDR.
 Singular and plural forms that didn't turn up on the pages, such as "minuto",
 "años", "ans" and "Woche", are also from CLDR.
 
+## British and Indian English
+
+Checked 2026-12-25 with `hl=en-GB` and `hl=en-IN`, signed out: searches for
+"news" and "documentary", the video lists of @aajtak and @veritasium, and the
+past streams of @NASA. The page `lang` is `en-GB` or `en-IN`.
+
+| | One | More | Seen on YouTube |
+| :--- | :--- | :--- | :--- |
+| Second | 1 sec ago (**C**) | 42 sec ago | en-GB; en-IN **C** |
+| Minute | 1 min ago | 10 min ago | both ("1 min ago": en-IN only) |
+| Hour | 1 hr ago | 3 hr ago | both |
+| Day | 1 day ago | 3 days ago | both |
+| Week | 1 wk ago (**C**) | 2 wk ago | both |
+| Month | 1 mo ago | 7 mo ago | both |
+| Year | 1 yr ago | 3 yr ago | both |
+
+- Except for days, one and many are written the same. "wks", "yrs", "mins",
+  "hrs" and "mos" didn't turn up, and CLDR 48.0.0 doesn't have them for these two
+  regions. "wks" and "yrs" aren't read.
+- Finished streams: "Streamed 11 hr ago", "Streamed 2 days ago", "Streamed 2 wk
+  ago", "Streamed 1 mo ago" and "Streamed 2 mo ago" were seen on both. "Streamed 1
+  yr ago" follows the same pattern but wasn't seen.
+- "wk" and "yr" are read only on `en-GB` and `en-IN` pages. The rest were already
+  read on every English page. In US English YouTube writes "2w ago" and "1y ago".
+
 ## Look-alikes
 
 - "m" is a month in Spanish ("hace 3 m") and "m." is a month in French, but the
@@ -55,9 +80,6 @@ This is why the page's language decides, and why a word must match exactly.
   20 recent videos on four music channels opened in English. English still reads
   it, as before. Other languages don't, so a premiere with such a label has no
   age there and stays visible.
-- **British and Indian English.** With `hl=en-GB` or `en-IN`, YouTube writes "2
-  wk ago", and en-GB also showed "1 yr ago". The English reader doesn't know "wk"
-  or "yr", so those videos are left alone. "min", "hr", "days" and "mo" work.
 
 ## Adding a language
 
