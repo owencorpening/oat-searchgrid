@@ -14,6 +14,10 @@
   .hint { font-size: 11px; color: #666; margin-top: 2px; }
   #status { font-size: 11px; color: #2a7a2a; height: 14px; margin-top: 6px; }
   #status.problem { color: #b3261e; height: auto; }
+  #channels { list-style: none; margin: 4px 0 0; padding: 0; max-height: 160px; overflow-y: auto; }
+  #channels li { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 2px 0; }
+  #channels span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #channels button { width: auto; margin: 0; padding: 2px 8px; }
   .support { font-size: 11px; margin: 12px 0 0; text-align: center; }
   .support a { color: #666; }
 </style>
@@ -74,7 +78,11 @@
 
   <label>Hidden videos</label>
   <div class="hint" id="hiddenCount">None</div>
-  <button id="unhide">Unhide all</button>
+  <button id="unhide">Unhide all videos</button>
+
+  <label id="channelsLabel">Hidden channels</label>
+  <div class="hint" id="noChannels">None. Point at a video and click Hide channel.</div>
+  <ul id="channels" aria-labelledby="channelsLabel"></ul>
 
   <p class="support"><a href="https://buymeacoffee.com/owencorpening" target="_blank" rel="noopener">Buy me a coffee</a></p>
 
