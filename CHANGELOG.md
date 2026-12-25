@@ -7,7 +7,8 @@ What changed for people who use Search Grid. New entries go under "Unreleased";
 ## Unreleased
 
 - Hide watched videos: a checkbox in the popup hides videos watched past a percentage, 90 unless you change it, in search results and on the home page. It goes by the red bar on the thumbnail, so a video without one stays. Off by default. (#38)
-- Faster on long search pages: with hundreds of results loaded, adding more takes up to about half as long as before. Nothing looks different.
+- Faster on long search pages: with hundreds of results loaded, adding more takes about a third to a half as long as before. Nothing looks different.
+- Faster on a long home page too: about half as long, or less. Search Grid no longer reads a video again when nothing about it has changed.
 - Nothing changes in Chrome: `npm run package:firefox` makes a Firefox package from the same files, for trying out. It isn't published. (#24)
 
 ## 1.4.0 (2026-12-25)

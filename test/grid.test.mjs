@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
 import { resolvePlaywright } from './playwright.mjs';
-import { addBatch, BATCH, LAYOUTS, openLongPage, restyled } from './many-results.mjs';
+import { addBatch, BATCH, LAYOUTS, openLongPage, restyled, savedAs } from './many-results.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -1532,7 +1532,7 @@ async function checkWatched(browser) {
 
 // A new batch must cost about the same on a long page as on a short one. grid.css once made Chrome
 // work out the style of the whole page again for each batch: 7 times the work at 300 results.
-// Counts, not times. What content.js reads on every card does still grow: docs/many-results.md.
+// Counts, not times: docs/many-results.md has those.
 async function checkManyResults(browser) {
   const results = [];
   for (const layout of LAYOUTS) {
@@ -1551,6 +1551,124 @@ async function checkManyResults(browser) {
         ok: work[300] < work[40] * 2.5, expect: `under ${work[40] * 2.5}`, got: work[300] });
       results.push({ test: `${layout}, ${settings}: the observer runs for the batch and the new buttons, then stops`, ok: runs === 2, expect: 2, got: runs });
       await context.close();
+    }
+  }
+  return results;
+}
+
+// content.js remembers what it read from a card. A batch must have it read the new cards and none of
+// the old ones, a changed setting must still reach every card, and a card that YouTube changes must
+// be judged by what it says now.
+async function checkRemembered(browser) {
+  const results = [];
+  const check = (test, got, expect) => results.push({ test, ok: JSON.stringify(got) === JSON.stringify(expect), expect: JSON.stringify(expect), got: JSON.stringify(got) });
+  const open = async (layout, settings) => {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await openLongPage(page, layout, settings);
+    await addBatch(page);
+    return page;
+  };
+  // Everything content.js decided, for each card.
+  const decided = (page) => page.evaluate(() => window.cardsOnPage().map((card) => {
+    const cell = card.closest('ytd-search #contents.ytd-item-section-renderer > *') || card;
+    return [cell.style.display, cell.style.order, card.closest('.yt-grid-channel-hidden') !== null].join();
+  }));
+
+  for (const layout of LAYOUTS) {
+    for (const settings of ['off', 'usual', 'all']) {
+      const page = await open(layout, settings);
+      await addBatch(page);
+      const read = await page.evaluate(async (size) => {
+        const old = new Set(window.cardsOnPage());
+        window.countCards();
+        window.addBatch(size);
+        await window.settle();
+        const cards = new Set(window.cardsRead());
+        const added = window.cardsOnPage().filter((card) => !old.has(card));
+        return { old: [...cards].filter((card) => old.has(card)).length, missed: added.filter((card) => !cards.has(card) && card.querySelector('a[href*="/watch?v="]')).length, added: added.length };
+      }, BATCH);
+      check(`${layout}, ${settings}: a batch of ${read.added} cards: no old card is read, no new one missed`, [read.old, read.missed, read.added >= BATCH - 2], [0, 0, true]);
+
+      // The same page, reached by changing the settings on it.
+      if (settings !== 'off') {
+        const changed = await open(layout, 'off');
+        await addBatch(changed);
+        await addBatch(changed);
+        await changed.evaluate(async ({ sync, local }) => {
+          chrome.storage.sync.set(sync);
+          chrome.storage.local.set(local);
+          await window.settle();
+        }, savedAs(settings));
+        const [now, fresh] = [await decided(changed), await decided(page)];
+        check(`${layout}, ${settings}: changed on the page, the settings reach all ${fresh.length} cards`, now, fresh);
+        await changed.context().close();
+      }
+      await page.context().close();
+    }
+
+    // The first video of the page, changed in place the way each step says, then any other change on
+    // the page. Each answer: is the card shown?
+    const reuse = async (name, saved, steps) => {
+      const page = await open(layout, { sync: {}, local: {}, ...saved });
+      const got = [];
+      for (const [change] of steps) {
+        got.push(await page.evaluate(async (step) => {
+          const card = window.cardsOnPage()[0];
+          const spans = () => [...card.querySelectorAll('span.inline-metadata-item, span.ytContentMetadataViewModelMetadataText')];
+          const textIn = (el) => { while (el.firstElementChild) el = el.firstElementChild; return el.firstChild; };
+          const age = spans().at(-1);
+          const views = spans().at(-2);
+          if (step.age) textIn(age).data = step.age;
+          if (step.newAge) age.textContent = step.newAge;
+          if (step.views) textIn(views).data = step.views;
+          if (step.length) textIn(card.querySelector('badge-shape')).data = step.length;
+          if (step.channel) card.querySelectorAll('a[href*="/@"]').forEach((a) => a.setAttribute('href', step.channel));
+          if (step.video) card.querySelectorAll('a[href*="/watch?v="]').forEach((a) => a.setAttribute('href', '/watch?v=' + step.video));
+          if (step.lang) document.documentElement.lang = step.lang;
+          if (step.ageClass === false) { window.oldClass = age.className; age.className = 'other'; window.ageSpan = age; }
+          if (step.ageClass === true) window.ageSpan.className = window.oldClass;
+          if (step.away) {
+            const next = card.nextSibling;
+            const parent = card.parentNode;
+            card.remove();
+            await window.settle();
+            textIn(age).data = step.away;
+            parent.insertBefore(card, next);
+          }
+          if (step.allNew) {
+            const other = window.cardsOnPage()[1].cloneNode(true);
+            other.querySelectorAll('.yt-grid-hide, .yt-grid-hide-channel').forEach((b) => b.remove());
+            card.replaceChildren(...other.childNodes);
+            textIn(spans().at(-1)).data = step.allNew;
+          }
+          document.body.append(document.createElement('div'));
+          await window.settle();
+          const cell = card.closest('ytd-search #contents.ytd-item-section-renderer > *') || card;
+          if (step.place) return Number(cell.style.order) === (step.place === 'first' ? 1 : Math.max(...window.cardsOnPage().map((c) => Number((c.closest('ytd-search #contents.ytd-item-section-renderer > *') || c).style.order))));
+          if (step.buttons) return card.querySelectorAll(':scope > .yt-grid-hide, :scope > .yt-grid-hide-channel').length === 2;
+          return card.getClientRects().length > 0;
+        }, change));
+      }
+      check(`${layout}: reused card, ${name}`, got, steps.map(([, expect]) => expect));
+      await page.context().close();
+    };
+    const year = { sync: { maxAgeDays: 365 } };
+    await reuse('age', year, [[{ age: '2d ago' }, true], [{ age: '9y ago' }, false], [{ newAge: '3d ago' }, true], [{ newAge: '8y ago' }, false]]);
+    await reuse('age, its text marked as an age later', year, [[{ age: '9y ago' }, false], [{ ageClass: false }, true], [{ ageClass: true }, false]]);
+    await reuse('age, taken off the page and put back', year, [[{ age: '2d ago' }, true], [{ away: '9y ago' }, false], [{ away: '4d ago' }, true]]);
+    await reuse('age, everything in it replaced', year, [[{ allNew: '9y ago' }, false], [{ allNew: '1d ago' }, true]]);
+    await reuse('its buttons come back', {}, [[{ allNew: '9y ago', buttons: true }, true]]);
+    await reuse('age, the page changes language', year, [[{ age: '9y ago' }, false], [{ lang: 'es' }, true], [{ lang: 'en' }, false]]);
+    await reuse('newer than', { sync: { minAgeDays: 7 } }, [[{ age: '9y ago' }, true], [{ age: '2d ago' }, false], [{ age: '3w ago' }, true]]);
+    await reuse('past stream', { sync: { hideStreams: true } }, [[{ age: '2y ago' }, true], [{ age: 'Streamed 2y ago' }, false], [{ age: '2y ago' }, true]]);
+    await reuse('length', { sync: { longerThan: 10 } }, [[{ length: '50:00' }, true], [{ length: '5:00' }, false], [{ length: '1:05:00' }, true]]);
+    await reuse('views', { sync: { minViews: 1000 } }, [[{ views: '5K' }, true], [{ views: '12' }, false], [{ views: '3M' }, true]]);
+    await reuse('channel', { local: { hiddenChannels: [{ id: '@reused', name: 'Reused' }] } }, [[{}, true], [{ channel: '/@Reused' }, false], [{ channel: '/@Another' }, true]]);
+    await reuse('hidden video', { local: { hiddenVideos: ['REUSED00001'] } }, [[{}, true], [{ video: 'REUSED00001' }, false], [{ video: 'REUSED00002' }, true]]);
+    if (layout !== 'home') {
+      await reuse('newest first', { sync: { order: 'newest' } }, [[{ age: '1m ago', place: 'first' }, true], [{ age: '90y ago', place: 'last' }, true]]);
+      await reuse('most viewed', { sync: { order: 'views' } }, [[{ views: '900B', place: 'first' }, true], [{ views: '1', place: 'last' }, true]]);
     }
   }
   return results;
@@ -1697,6 +1815,13 @@ async function main() {
     checks++;
     console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
     if (!r.ok) failures.push(`many results: ${r.test}: expected ${r.expect}, got ${r.got}`);
+  }
+
+  console.log('\nremembered cards');
+  for (const r of await alone(checkRemembered)) {
+    checks++;
+    console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
+    if (!r.ok) failures.push(`remembered cards: ${r.test}: expected ${r.expect}, got ${r.got}`);
   }
 
   await browser.close();
