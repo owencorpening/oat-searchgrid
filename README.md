@@ -393,6 +393,9 @@ mistaken for an oversight later.
   Newer than, ranges and Hide past streams. Checked on one live
   signed-out search in English (2026-12-24), with later results and off; the
   other languages and the home page are covered by the tests.
+  Long search pages: two `:has()` rules in grid.css made Chrome restyle the whole
+  page for every new batch, and are now plain. Timings, and what is still slow:
+  [docs/many-results.md](docs/many-results.md).
 
 ## Trademark
 

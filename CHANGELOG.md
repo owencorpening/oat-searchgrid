@@ -6,6 +6,7 @@ What changed for people who use Search Grid. New entries go under "Unreleased";
 
 ## Unreleased
 
+- Faster on long search pages: with hundreds of results loaded, adding more takes up to about half as long as before. Nothing looks different.
 - Nothing changes in Chrome: `npm run package:firefox` makes a Firefox package from the same files, for trying out. It isn't published. (#24)
 
 ## 1.4.0 (2026-12-25)
