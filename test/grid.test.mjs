@@ -9,42 +9,16 @@
 // CSS is held to both. No network, no live YouTube — the markup is checked in.
 //
 // Run: node test/grid.test.mjs   (needs Chrome at /usr/bin/google-chrome and
-// playwright-core; see resolvePlaywright below.)
+// playwright-core; see playwright.mjs.)
 
-import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
+import { resolvePlaywright } from './playwright.mjs';
+import { addBatch, BATCH, LAYOUTS, openLongPage, restyled } from './many-results.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-
-function resolvePlaywright() {
-  const require = createRequire(import.meta.url);
-  // Prefer a locally installed playwright-core; fall back to the copy bundled
-  // with @playwright/mcp, which this machine already has globally.
-  const candidates = [
-    'playwright-core',
-    '@playwright/mcp/node_modules/playwright-core',
-  ];
-  for (const id of candidates) {
-    try { return require(id); } catch { /* try next */ }
-  }
-  for (const base of (process.env.NODE_PATH || '').split(path.delimiter).filter(Boolean)) {
-    try { return require(path.join(base, 'playwright-core')); } catch { /* next */ }
-  }
-  // Last resort: scan the global npm root for the bundled copy.
-  try {
-    const { execSync } = require('node:child_process');
-    const globalRoot = execSync('npm root -g', { encoding: 'utf8' }).trim();
-    const p = path.join(globalRoot, '@playwright/mcp/node_modules/playwright-core');
-    return require(p);
-  } catch { /* fall through */ }
-  throw new Error(
-    'playwright-core not found. Install it with `npm i -D playwright-core`, ' +
-    'or set NODE_PATH to a node_modules dir that has it.'
-  );
-}
 
 const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome';
 const GRID_CSS = fs.readFileSync(path.join(ROOT, 'grid.css'), 'utf8');
@@ -1401,6 +1375,32 @@ async function checkRange(browser) {
   return results;
 }
 
+// A new batch must cost about the same on a long page as on a short one. grid.css once made Chrome
+// work out the style of the whole page again for each batch: 7 times the work at 300 results.
+// Counts, not times. What content.js reads on every card does still grow: docs/many-results.md.
+async function checkManyResults(browser) {
+  const results = [];
+  for (const layout of LAYOUTS) {
+    for (const settings of ['off', 'usual']) {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      const page = await context.newPage();
+      const cdp = await context.newCDPSession(page);
+      await openLongPage(page, layout, settings);
+      const work = {};
+      let runs;
+      for (let n = BATCH; n <= 300; n += BATCH) {
+        if (n === 40 || n === 300) work[n] = await restyled(cdp, async () => { runs = (await addBatch(page)).observerRuns; });
+        else await addBatch(page);
+      }
+      results.push({ test: `${layout}, ${settings}: elements restyled for a batch, ${work[40]} at 40 results and ${work[300]} at 300`,
+        ok: work[300] < work[40] * 2.5, expect: `under ${work[40] * 2.5}`, got: work[300] });
+      results.push({ test: `${layout}, ${settings}: the observer runs for the batch and the new buttons, then stops`, ok: runs === 2, expect: 2, got: runs });
+      await context.close();
+    }
+  }
+  return results;
+}
+
 async function main() {
   const { chromium } = resolvePlaywright();
   const launch = () => chromium.launch({ headless: true, executablePath: CHROME });
@@ -1528,6 +1528,13 @@ async function main() {
     checks++;
     console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
     if (!r.ok) failures.push(`range: ${r.test}: expected ${r.expect}, got ${r.got}`);
+  }
+
+  console.log('\nmany results');
+  for (const r of await alone(checkManyResults)) {
+    checks++;
+    console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
+    if (!r.ok) failures.push(`many results: ${r.test}: expected ${r.expect}, got ${r.got}`);
   }
 
   await browser.close();

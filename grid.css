@@ -37,9 +37,12 @@ ytd-search ytd-section-list-renderer > #contents:has(> ytd-item-section-renderer
   display: contents !important;
 }
 /* Anything else at those two levels (section headers, the "load more"
-   spinner) takes a full row. */
-ytd-search ytd-section-list-renderer > #contents:has(> ytd-item-section-renderer > #contents) > :not(ytd-item-section-renderer),
-ytd-search ytd-section-list-renderer > #contents:has(> ytd-item-section-renderer > #contents) > ytd-item-section-renderer > :not(#contents) {
+   spinner) takes a full row. No :has() in a rule like this one, or in the
+   margin rule below: "a list that :has() sections > :not(section)" makes Chrome
+   work out the style of the whole page again each time a result is added
+   (docs/many-results.md). Without a grid around it, grid-column does nothing. */
+ytd-search ytd-section-list-renderer > #contents > :not(ytd-item-section-renderer),
+ytd-search ytd-section-list-renderer > #contents > ytd-item-section-renderer > :not(#contents) {
   grid-column: 1 / -1 !important;
 }
 
@@ -125,8 +128,8 @@ ytd-search #contents.ytd-item-section-renderer > :is(
 /* Vertical spacing: a bottom margin on each item instead of row-gap, so
    content.js can drop it on items that render nothing. */
 ytd-search #contents.ytd-item-section-renderer > *,
-ytd-search ytd-section-list-renderer > #contents:has(> ytd-item-section-renderer > #contents) > :not(ytd-item-section-renderer),
-ytd-search ytd-section-list-renderer > #contents:has(> ytd-item-section-renderer > #contents) > ytd-item-section-renderer > :not(#contents) {
+ytd-search ytd-section-list-renderer > #contents > :not(ytd-item-section-renderer),
+ytd-search ytd-section-list-renderer > #contents > ytd-item-section-renderer > :not(#contents) {
   margin-bottom: 16px !important;
 }
 
