@@ -48,6 +48,32 @@ function showHiddenCount(ids) {
   document.getElementById('unhide').disabled = n === 0;
 }
 
+// Each hidden channel by name, with its own Unhide button.
+function showChannels(channels) {
+  document.getElementById('noChannels').hidden = channels.length > 0;
+  document.getElementById('channels').replaceChildren(...channels.map(({ id, name }) => {
+    const item = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = name || id;
+    label.title = name && name !== id ? `${name} (${id})` : id;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Unhide';
+    btn.setAttribute('aria-label', 'Unhide ' + (name || id));
+    btn.addEventListener('click', () => unhideChannel(id));
+    item.append(label, btn);
+    return item;
+  }));
+}
+
+// Reads the list again first: a YouTube tab may have added to it since.
+function unhideChannel(id) {
+  chrome.storage.local.get({ hiddenChannels: [] }, (s) => {
+    const left = s.hiddenChannels.filter((c) => c.id !== id);
+    chrome.storage.local.set({ hiddenChannels: left }, () => showChannels(left));
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   chrome.storage.sync.get(DEFAULTS, (s) => {
     document.getElementById('cardWidth').value = s.cardWidth;
@@ -57,7 +83,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('hideShelves').checked = s.hideShelves === true;
     LIMITS.forEach((id) => { document.getElementById(id).value = s[id] > 0 ? s[id] : ''; });
   });
-  chrome.storage.local.get({ hiddenVideos: [] }, (s) => showHiddenCount(s.hiddenVideos));
+  chrome.storage.local.get({ hiddenVideos: [], hiddenChannels: [] }, (s) => {
+    showHiddenCount(s.hiddenVideos);
+    showChannels(s.hiddenChannels);
+  });
 });
 
 document.getElementById('unhide').addEventListener('click', () => {

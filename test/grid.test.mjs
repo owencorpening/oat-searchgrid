@@ -921,6 +921,181 @@ async function checkLimits(browser) {
   return results;
 }
 
+// Hide channel (content.js, grid.css, popup), on both search layouts and the home page.
+const CHANNEL_KINDS = {
+  'signed-in.html': (name, byline, more = '') => `<ytd-video-renderer data-ch="${name}">${more}<a href="/watch?v=${name.padEnd(11, '_')}">${name}</a>
+    ${byline}<span class="inline-metadata-item">2d ago</span></ytd-video-renderer>`,
+  'signed-out.html': (name, byline, more = '') => `<yt-lockup-view-model data-ch="${name}">${more}<a href="/watch?v=${name.padEnd(11, '_')}">${name}</a>
+    ${byline}<span class="ytContentMetadataViewModelMetadataText">2d ago</span></yt-lockup-view-model>`,
+  home: (name, byline, more = '') => `<ytd-rich-item-renderer data-ch="${name}"><yt-lockup-view-model>${more}<a href="/watch?v=${name.padEnd(11, '_')}">${name}</a>
+    ${byline}<span class="ytContentMetadataViewModelMetadataText">2d ago</span></yt-lockup-view-model></ytd-rich-item-renderer>`,
+};
+const by = (href, name) => `<a href="${href}"><img></a><a href="${href}">${name}</a>`;
+const ID = '/channel/UCabcdefghijKLMNOPQRSTUV';
+const CHANNEL_CARDS = [
+  ['a1', by('/@Alpha', 'Alpha')],
+  ['b1', by('/@beta', 'Beta')],
+  ['a2', by('https://www.youtube.com/@alpha/videos?x=1', 'Alpha')], // another way to write the same link
+  ['same-name', by('/@alpha2', 'Alpha')],
+  ['id1', by(ID, 'By ID')],
+  ['id-case', by(ID.toLowerCase().replace('/channel/uc', '/channel/UC'), 'By ID')],
+  ['uni', by('/@%E3%83%86%E3%82%B9%E3%83%88', 'テスト')],
+  ['both', by('/@beta', 'Beta') + by('/@alpha', 'Alpha')], // a video by two channels, both linked
+  ['collab', '<a href="/@alpha"><img></a><span>Alpha and Beta</span>'], // as signed-out search shows it
+  ['none', '<span>Alpha</span>'],
+  ['title', '<a href="/watch?v=title______">@alpha is /@alpha</a>' + by('/@beta', 'Beta')],
+];
+
+async function checkChannels(browser) {
+  const results = [];
+  const check = (test, got, expect) => results.push({
+    test, ok: JSON.stringify(got) === JSON.stringify(expect), got: JSON.stringify(got), expect: JSON.stringify(expect) });
+  const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  const hidden = (page) => page.evaluate(() => [...document.querySelectorAll('[data-ch]')]
+    .filter((el) => el.getClientRects().length === 0).map((el) => el.dataset.ch));
+  const press = (page, name) => page.evaluate((n) => document.querySelector(`[data-ch="${n}"] > .yt-grid-hide-channel`).click(), name);
+  const saved = (page) => page.evaluate(() => new Promise((done) => chrome.storage.local.get({}, done)));
+  const ALPHA = ['a1', 'a2', 'both', 'collab'];
+
+  await Promise.all(Object.entries(CHANNEL_KINDS).map(async ([file, card]) => {
+    const t = (name) => `${file.replace('.html', '')}: ${name}`;
+    const onSearch = file !== 'home';
+    const cards = CHANNEL_CARDS.map((c) => card(...c)).join('');
+    const inner = (name, byline) => card(name, byline);
+    const more = !onSearch ? '' : `<x-wrapper data-ch="wrapper">${card('a-wrapped', by('/@alpha', 'Alpha'))}</x-wrapper>
+      <ytd-channel-renderer data-ch="a-channel"><a href="/@alpha">Alpha</a></ytd-channel-renderer>
+      <ytd-playlist-renderer data-ch="a-playlist"><a href="/watch?v=PL1________&list=x">List</a><a href="/@alpha">Alpha</a></ytd-playlist-renderer>
+      <ytd-shelf-renderer data-ch="mixed-shelf">${inner('a-shelf', by('/@alpha', 'Alpha'))}${inner('b-shelf', by('/@beta', 'Beta'))}</ytd-shelf-renderer>
+      <grid-shelf-view-model data-ch="a-shelf-only">${inner('a-only', by('/@alpha', 'Alpha'))}</grid-shelf-view-model>
+      <ytd-ad-slot-renderer data-ch="ad">${inner('a-ad', by('/@alpha', 'Alpha'))}</ytd-ad-slot-renderer>`;
+    const html = onSearch ? fs.readFileSync(path.join(__dirname, 'fixtures', file), 'utf8')
+      .replace(/<\/ytd-item-section-renderer>/, `</ytd-item-section-renderer>${section(cards + more)}`)
+      : `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>ytd-rich-item-renderer { display: block; height: 100px; }</style></head><body><ytd-rich-grid-renderer>${cards}</ytd-rich-grid-renderer></body></html>`;
+    const extra = onSearch ? ['wrapper', 'a-wrapped', 'a-channel', 'a-playlist', 'a-shelf', 'a-shelf-only', 'a-only'] : [];
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    await loadWithContentScript(page, onSearch ? ROW_URL : 'https://www.youtube.com/', html, { cardWidth: 200 });
+    const boxes = () => page.evaluate(() => [...document.querySelectorAll('[data-ch], [data-test]')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return [r.left, r.top, r.width, r.height, el.getAttribute('style')];
+    }));
+
+    check(t('nothing hidden at first'), await hidden(page), []);
+    check(t('a button on each video with a channel link, not on ads'), await page.evaluate(() =>
+      [...document.querySelectorAll('[data-ch]')].filter((el) => !el.querySelector(':scope > .yt-grid-hide-channel') && el.querySelector(':scope > .yt-grid-hide'))
+        .map((el) => el.dataset.ch)), onSearch ? ['none', 'a-ad'] : ['none']);
+    const before = await boxes();
+
+    await press(page, 'a1');
+    check(t('hides the channel, not one with the same name'), await hidden(page), [...ALPHA, ...extra]);
+    check(t('saved with its name'), await saved(page), { hiddenChannels: [{ id: '@alpha', name: 'Alpha' }] });
+    if (onSearch) {
+      check(t('no holes: hidden cells take no space'), await page.evaluate(() => {
+        const cells = [...document.querySelectorAll('[data-ch]')].filter((el) => ['b1', 'same-name', 'id1', 'id-case'].includes(el.dataset.ch)).map((el) => el.getBoundingClientRect());
+        return [new Set(cells.map((r) => r.top)).size, new Set(cells.map((r) => Math.round(r.width))).size];
+      }), [1, 1]);
+    }
+    const bar = () => page.evaluate(() => { const el = document.querySelector('.yt-grid-undo'); return el && !el.hidden ? el.textContent : ''; });
+    check(t('says so'), await bar(), 'Channel hidden: AlphaUndo');
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `channel-${file}.png`) });
+
+    // A second batch, and a card YouTube reuses for another video.
+    await page.evaluate(([h, search]) => document.querySelector(search ? 'ytd-section-list-renderer > #contents' : 'ytd-rich-grid-renderer')
+      .insertAdjacentHTML('beforeend', h), [onSearch ? section(card('a9', by('/@alpha', 'Alpha')) + card('b9', by('/@beta', 'Beta'))) : card('a9', by('/@alpha', 'Alpha')) + card('b9', by('/@beta', 'Beta')), onSearch]);
+    await settle(page);
+    check(t('a second batch'), await hidden(page), [...ALPHA, ...extra, 'a9']);
+    const swap = (name, href, text) => page.evaluate(([n, h, x]) => document.querySelectorAll(`[data-ch="${n}"] a[href*="/@"]`)
+      .forEach((a) => { a.setAttribute('href', h); if (a.textContent) a.textContent = x; }), [name, href, text]);
+    await swap('a9', '/@gamma', 'Gamma');
+    await settle(page);
+    check(t('a reused card is judged again'), (await hidden(page)).includes('a9'), false);
+    await press(page, 'a9');
+    check(t('the button reads the card when pressed'), (await saved(page)).hiddenChannels.map((c) => c.id), ['@alpha', '@gamma']);
+    check(t('no endless updates'), await page.evaluate(() => new Promise((done) => {
+      let n = 0;
+      new MutationObserver((m) => { n += m.length; }).observe(document.documentElement, { childList: true, subtree: true, attributes: true });
+      setTimeout(() => done(n), 300);
+    })), 0);
+
+    // Undo takes back the last one only, then the rest through storage, as the popup does.
+    await page.locator('.yt-grid-undo button').click();
+    check(t('Undo'), [(await saved(page)).hiddenChannels.map((c) => c.id), await bar(), (await hidden(page)).includes('a9')], [['@alpha'], '', false]);
+    await page.evaluate(() => document.querySelectorAll('[data-ch="a9"], [data-ch="b9"]').forEach((el) => el.remove()));
+    await page.evaluate(() => chrome.storage.local.set({ hiddenChannels: [] }));
+    await settle(page);
+    check(t('unhidden: the same layout'), await boxes(), before);
+
+    // IDs, other alphabets, and cards with several channels.
+    await press(page, 'id1');
+    check(t('an ID matches exactly'), await hidden(page), ['id1']);
+    await press(page, 'uni');
+    check(t('a handle in another alphabet'), [(await hidden(page)), (await saved(page)).hiddenChannels.at(-1)], [['id1', 'uni'], { id: '@テスト', name: 'テスト' }]);
+    await page.evaluate(() => chrome.storage.local.set({ hiddenChannels: [] }));
+    await press(page, 'collab');
+    check(t('no name on the card: the handle stands in'), [(await saved(page)).hiddenChannels, (await hidden(page))], [[{ id: '@alpha', name: '@alpha' }], [...ALPHA, ...extra]]);
+    await page.evaluate(() => chrome.storage.local.set({ hiddenChannels: [] }));
+    await press(page, 'both');
+    check(t('two channels: hides the first'), (await saved(page)).hiddenChannels, [{ id: '@beta', name: 'Beta' }]);
+
+    // With hidden videos: each list is left alone by the other.
+    await page.evaluate(() => chrome.storage.local.set({ hiddenChannels: [{ id: '@alpha', name: 'Alpha' }], hiddenVideos: ['none_______', 'a1_________'] }));
+    const all = await hidden(page);
+    await page.evaluate(() => chrome.storage.local.set({ hiddenVideos: [] }));
+    check(t('Unhide all videos keeps channels hidden'), [all.includes('none'), await hidden(page)], [true, [...ALPHA, ...extra]]);
+    if (onSearch) {
+      await page.evaluate(() => chrome.storage.sync.set({ maxAgeDays: 1 }));
+      const count = () => page.evaluate(() => document.querySelector('.yt-grid-age-count').textContent);
+      const withAlpha = await count();
+      await page.evaluate(() => chrome.storage.local.set({ hiddenChannels: [] }));
+      check(t('the count leaves out hidden channels'), [parseInt(await count(), 10) - parseInt(withAlpha, 10) >= ALPHA.length, withAlpha !== '0 hidden'], [true, true]);
+    }
+    await page.context().close();
+  }));
+
+  // The buttons on a narrow card, with a mouse and with the keyboard.
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  await loadWithContentScript(page, ROW_URL, fs.readFileSync(path.join(__dirname, 'fixtures', 'signed-in.html'), 'utf8')
+    .replace(/<\/ytd-item-section-renderer>/, `</ytd-item-section-renderer>${section(CHANNEL_CARDS.map((c) => CHANNEL_KINDS['signed-in.html'](...c)).join(''))}`), { cardWidth: 150 });
+  await page.hover('[data-ch="b1"]');
+  await page.waitForTimeout(250);
+  check('narrow card: both buttons fit, side by side', await page.evaluate(() => {
+    const card = document.querySelector('[data-ch="b1"]');
+    const [c, one, all] = [card, ...card.querySelectorAll(':scope > button')].map((el) => el.getBoundingClientRect());
+    return [c.width < 200, all.left >= c.left, all.right < one.left, one.right <= c.right, one.top === all.top,
+      ...[...card.querySelectorAll(':scope > button')].map((b) => getComputedStyle(b).opacity)];
+  }), [true, true, true, true, true, '1', '1']);
+  await page.focus('[data-ch="b1"] > .yt-grid-hide-channel');
+  await page.keyboard.press('Enter');
+  check('keyboard: focus goes to Undo', await page.evaluate(() => document.activeElement.textContent), 'Undo');
+  await page.keyboard.press('Enter');
+  check('keyboard: Enter undoes', await hidden(page), []);
+
+  // The popup.
+  const p = await (await browser.newContext({ viewport: { width: 264, height: 900 } })).newPage();
+  const html = fs.readFileSync(path.join(ROOT, 'popup.html'), 'utf8').replace(/<script.*<\/script>/, '');
+  await p.route('https://popup.test/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: html }));
+  await p.addInitScript(() => {
+    window.local = { hiddenVideos: ['v1', 'v2'], hiddenChannels: [{ id: '@alpha', name: '<b>Alpha</b>' }, { id: 'UC1', name: 'A very long channel name that does not fit the popup' }, { id: '@x', name: '@x' }] };
+    window.chrome = { storage: { sync: { get: (d, cb) => cb(d) }, local: { get: (d, cb) => cb({ ...d, ...window.local }), set: (o, cb) => { Object.assign(window.local, o); cb(); } } } };
+  });
+  await p.goto('https://popup.test/');
+  await p.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'popup.js'), 'utf8') });
+  await p.evaluate(() => document.dispatchEvent(new Event('DOMContentLoaded')));
+  if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'channel-popup.png') });
+  const names = () => p.locator('#channels span').allTextContents();
+  check('popup: hidden channels by name', await names(), ['<b>Alpha</b>', 'A very long channel name that does not fit the popup', '@x']);
+  check('popup: a long name leaves the button in place', await p.evaluate(() => { const edge = document.getElementById('save').getBoundingClientRect().right;
+    return [...document.querySelectorAll('#channels button')].every((b) => b.getBoundingClientRect().right <= edge + 0.5); }), true);
+  await p.getByRole('button', { name: 'Unhide all videos' }).click();
+  check('popup: Unhide all videos leaves channels', await p.evaluate(() => [window.local.hiddenVideos, window.local.hiddenChannels.length]), [[], 3]);
+  await p.evaluate(() => window.local.hiddenChannels.push({ id: '@new', name: 'Added in a tab' }));
+  await p.getByRole('button', { name: 'Unhide <b>Alpha</b>' }).click();
+  check('popup: Unhide one', [await names(), await p.evaluate(() => window.local.hiddenChannels.map((c) => c.id))],
+    [['A very long channel name that does not fit the popup', '@x', 'Added in a tab'], ['UC1', '@x', '@new']]);
+  for (let i = 0; i < 3; i++) await p.locator('#channels button').first().click();
+  check('popup: none left', [await names(), await p.locator('#noChannels').isVisible()], [[], true]);
+  return results;
+}
+
 async function main() {
   const { chromium } = resolvePlaywright();
   const launch = () => chromium.launch({ headless: true, executablePath: CHROME });
@@ -1034,6 +1209,13 @@ async function main() {
     checks++;
     console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
     if (!r.ok) failures.push(`length and views: ${r.test}: expected ${r.expect}, got ${r.got}`);
+  }
+
+  console.log('\nhide channel');
+  for (const r of await alone(checkChannels)) {
+    checks++;
+    console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
+    if (!r.ok) failures.push(`hide channel: ${r.test}: expected ${r.expect}, got ${r.got}`);
   }
 
   await browser.close();

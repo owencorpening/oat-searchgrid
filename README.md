@@ -29,8 +29,12 @@ A free Chrome extension for YouTube:
   grid isn't broken up. Both are off by default.
 - **Hide a video.** Hover a video's title area and click **Hide** to drop
   it from search results and the home page. The popup shows how many are
-  hidden and has **Unhide all**. Your hide list stays on this computer;
-  it isn't synced.
+  hidden and has **Unhide all videos**.
+- **Hide a channel.** **Hide channel**, next to **Hide**, drops everything
+  from that channel: its videos, its playlists and its own card in search
+  results. **Undo** shows for 10 seconds, and the popup lists your hidden
+  channels with an **Unhide** button each. Both hide lists stay on this
+  computer; they aren't synced.
 - **Works on top of YouTube's own filters.** Use YouTube's Filter button
   as usual; the recency filter then hides anything older than your limit
   from what's left.
@@ -45,8 +49,8 @@ limit.
 - Privacy policy: <https://owensappliedthinking.com/tools/search-grid/privacy/>
 
 **Privacy in one line:** it collects nothing, sends nothing anywhere, and
-asks only for permission to save its own settings and the list of
-videos you hid, in your browser.
+asks only for permission to save its own settings and the lists of
+videos and channels you hid, in your browser.
 
 **Limits:** the recency filter works on the results YouTube has loaded. It
 doesn't fetch extra ones, so a short limit such as Hour can leave few or
@@ -83,6 +87,16 @@ a normal video with "shorts" in its title stays. With it on, YouTube's own
 Shorts filter shows nothing. **Hide suggestion shelves** hides every other row
 YouTube adds among the results, whatever its title, so a row such as a
 channel's latest videos goes too. Ads are not touched.
+
+**Hide channel** goes by the link on the card, not the name, so another
+channel with the same name stays. YouTube links a channel by its @handle or
+by its channel ID. A channel hidden by one isn't recognised on a card that
+only gives the other, and one that changes its handle comes back until you
+hide it again. A video by several channels goes if any channel it links to is
+hidden, and its button hides the first. YouTube may link only the channel
+that uploaded it and just name the others. Videos inside a shelf go one by
+one; the shelf goes once it's empty. Ads and cards without a channel link
+have no button.
 
 ## Alternatives
 
@@ -161,12 +175,17 @@ no tab reload needed.
 - **Age row.** `content.js` puts one row element just above the results
   list and moves it back into place after in-app navigation, so there is
   never a second one. The count covers results hidden for their age, length
-  or views, each once, not videos hidden with the **Hide** button. **Show** lasts for the current
+  or views, each once, not videos or channels hidden with the **Hide** buttons. **Show** lasts for the current
   search or until the limit changes.
 
+- **Hide channel.** `content.js` puts a class on each hidden channel's cards,
+  apart from the inline styles the filters use, and `grid.css` hides them. The
+  Undo message sits outside `<body>`, where the `MutationObserver` doesn't look.
+
 Settings are stored via `chrome.storage.sync` and applied by a content
-script. Hidden video IDs are kept in `chrome.storage.local`, not sync,
-because sync caps each item at 8 KB and a long hide list could pass that.
+script. Hidden video IDs, and hidden channels with their names, are kept in
+`chrome.storage.local`, not sync, because sync caps each item at 8 KB and a
+long hide list could pass that.
 There's no options page, no background service worker, and no permissions
 beyond `storage`.
 
@@ -326,6 +345,9 @@ mistaken for an oversight later.
   Filters by length and views. The readers were checked on the cards of one live
   signed-out search (2026-12-24), which had no `yt-lockup-view-model` videos;
   those and the home page are covered by the tests only.
+  Hide channel. The links on real cards, including videos by two channels,
+  were read on one live signed-out search (2026-12-24). The finished feature
+  is covered by the tests only.
 
 ## Trademark
 

@@ -22,6 +22,10 @@ let settings = { ...DEFAULTS };
 // sync caps each item at 8 KB, and a long hide list could go past that.
 let hiddenIds = new Set();
 
+// Channels the user chose to hide: channel key -> name, for the popup's list.
+// Kept in storage.local too, as hiddenChannels: [{ id, name }].
+let hiddenChannels = new Map();
+
 // The video ID of a card, from its watch link. Null for playlists, channels,
 // shelves and anything else without a single video.
 function videoIdFor(renderer) {
@@ -57,6 +61,142 @@ function ensureHideButton(renderer) {
     if (id) hideVideo(id);
   });
   renderer.appendChild(btn);
+}
+
+// The channel a link goes to: "@handle" or the /channel/ ID, or null. Handles
+// ignore case, IDs don't. Never the display name, which two channels can share.
+function channelKey(link) {
+  try {
+    const { pathname } = new URL(link.getAttribute('href'), location.origin);
+    const m = pathname.match(/^\/(?:@([^/]+)|channel\/([\w-]+))/);
+    if (!m) return null;
+    return m[1] ? '@' + decodeURIComponent(m[1]).normalize('NFC').toLowerCase() : m[2];
+  } catch (e) {
+    return null;
+  }
+}
+
+// The channels a card links to, as key -> name, the uploader first. Seen on
+// signed-out search (2026-12-24): a card gives the @handle only, on the byline
+// and the avatar, and a video by several channels links only its uploader and
+// writes "A and B" with no link. A channel known by one key isn't recognised
+// on a card that gives only the other.
+function channelsOf(renderer) {
+  const channels = new Map();
+  renderer.querySelectorAll('a[href*="/@"], a[href*="/channel/"]').forEach((link) => {
+    const key = channelKey(link);
+    if (key === null) return;
+    const name = link.textContent.trim().split('\n')[0].trim();
+    if (!channels.has(key) || (name && channels.get(key) === key)) channels.set(key, name || key);
+  });
+  return channels;
+}
+
+function saveChannels() {
+  chrome.storage.local.set({ hiddenChannels: [...hiddenChannels].map(([id, name]) => ({ id, name })) });
+  applyAll();
+}
+
+function readChannels(list) {
+  return new Map((Array.isArray(list) ? list : []).filter((c) => c && c.id).map(({ id, name }) => [id, name || id]));
+}
+
+const ADS = 'ytd-ad-slot-renderer, ytd-search-pyv-renderer, ytd-promoted-sparkles-web-renderer';
+
+// Next to Hide: hides every video from the card's channel. Like Hide, it reads
+// the card at click time. Not there on an ad, or on a card with no channel link.
+function ensureChannelButton(renderer) {
+  let btn = renderer.querySelector(':scope > .yt-grid-hide-channel');
+  const wanted = channelsOf(renderer).size > 0 && !renderer.closest(ADS);
+  if (!btn && !wanted) return;
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.className = 'yt-grid-hide-channel';
+    btn.type = 'button';
+    btn.textContent = 'Hide channel';
+    btn.title = 'Hide every video from this channel';
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const [channel] = channelsOf(renderer);
+      if (!channel) return;
+      hiddenChannels.set(...channel);
+      saveChannels();
+      offerUndo(...channel, e.detail === 0);
+    });
+    renderer.appendChild(btn);
+  }
+  if (btn.hidden === wanted) btn.hidden = !wanted;
+}
+
+// "Hidden: <channel>" with Undo, for 10 seconds, longer while it's pointed at
+// or focused. It sits outside <body>, so the observer below never sees it.
+let undoBar = null;
+let undoTimer;
+function offerUndo(id, name, byKeyboard) {
+  if (!undoBar) {
+    undoBar = document.createElement('div');
+    undoBar.className = 'yt-grid-undo';
+    const text = document.createElement('span');
+    text.setAttribute('role', 'status');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Undo';
+    undoBar.append(text, btn);
+    const leave = () => {
+      clearTimeout(undoTimer);
+      undoTimer = setTimeout(() => {
+        if (undoBar.matches(':hover, :focus-within')) leave();
+        else undoBar.hidden = true;
+      }, 10000);
+    };
+    undoBar.leaveSoon = leave;
+    document.documentElement.append(undoBar);
+  }
+  const [text, btn] = undoBar.children;
+  undoBar.hidden = false;
+  text.textContent = `Channel hidden: ${name}`;
+  btn.onclick = () => {
+    hiddenChannels.delete(id);
+    undoBar.hidden = true;
+    saveChannels();
+  };
+  // The button that was pressed is hidden now, so the keyboard would be lost.
+  if (byKeyboard) btn.focus();
+  undoBar.leaveSoon();
+}
+
+// Hides the cards of hidden channels: videos, playlists and the channel's own
+// card. A class does it, apart from the inline styles the filters set, so one
+// never shows what the other hid. In a shelf only the channel's cards go, or
+// the whole shelf when no other video is left in it. A video by several
+// channels goes if any channel it links to is hidden. Returns what it hid.
+const CHANNEL_CARDS = 'ytd-video-renderer, ytd-rich-item-renderer, ytd-search yt-lockup-view-model, ' +
+  'ytd-search ytd-channel-renderer, ytd-search ytd-playlist-renderer, ytd-search ytd-grid-video-renderer';
+const SHELVES = 'ytd-shelf-renderer, ytd-reel-shelf-renderer, grid-shelf-view-model, ytd-horizontal-card-list-renderer';
+const CHANNEL_HIDDEN = 'yt-grid-channel-hidden';
+function applyChannels() {
+  const gone = new Set();
+  const shelves = new Set();
+  if (hiddenChannels.size) {
+    document.querySelectorAll(CHANNEL_CARDS).forEach((card) => {
+      if (card.closest(ADS) || ![...channelsOf(card).keys()].some((key) => hiddenChannels.has(key))) return;
+      const cell = gridCellFor(card);
+      const shelf = cell.matches(SHELVES);
+      gone.add(shelf ? card : cell);
+      if (shelf) shelves.add(cell);
+    });
+    shelves.forEach((shelf) => {
+      const left = [...shelf.querySelectorAll('a[href*="/watch?v="], a[href*="/shorts/"]')]
+        .some((link) => ![...gone].some((card) => card.contains(link)));
+      if (!left) gone.add(shelf);
+    });
+  }
+  document.querySelectorAll('.' + CHANNEL_HIDDEN).forEach((el) => {
+    if (!gone.has(el)) el.classList.remove(CHANNEL_HIDDEN);
+  });
+  gone.forEach((el) => el.classList.add(CHANNEL_HIDDEN));
+  return gone;
 }
 
 function applyCardWidth(width) {
@@ -291,9 +431,13 @@ function applyFilters() {
   const outCells = new Set();
   const ages = new Map(); // grid cell -> age, for applyOrder
   const removed = applyKinds();
+  const gone = applyChannels();
   document.querySelectorAll('ytd-video-renderer, ytd-rich-item-renderer, ytd-search yt-lockup-view-model').forEach((renderer) => {
     const id = videoIdFor(renderer);
-    if (id !== null) ensureHideButton(renderer);
+    if (id !== null) {
+      ensureHideButton(renderer);
+      ensureChannelButton(renderer);
+    }
     const cell = gridCellFor(renderer);
     if (id !== null && hiddenIds.has(id)) {
       cell.style.display = 'none';
@@ -311,7 +455,7 @@ function applyFilters() {
     const out = isTooOld(age, limit) || (oneVideo && isFilteredOut(renderer));
     const onSearch = renderer.closest('ytd-search') !== null;
     if (onSearch) {
-      if (out && !removed.has(cell)) outCells.add(cell);
+      if (out && !removed.has(cell) && !gone.has(cell) && !gone.has(renderer)) outCells.add(cell);
       else outCells.delete(cell);
     }
     cell.style.display = out && !(onSearch && showHidden) ? 'none' : '';
@@ -501,17 +645,17 @@ chrome.storage.sync.get(DEFAULTS, (stored) => {
   applyAll();
 });
 
-chrome.storage.local.get({ hiddenVideos: [] }, (stored) => {
+chrome.storage.local.get({ hiddenVideos: [], hiddenChannels: [] }, (stored) => {
   hiddenIds = new Set(stored.hiddenVideos);
+  hiddenChannels = readChannels(stored.hiddenChannels);
   applyAll();
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local') {
-    if (changes.hiddenVideos) {
-      hiddenIds = new Set(changes.hiddenVideos.newValue || []);
-      applyAll();
-    }
+    if (changes.hiddenVideos) hiddenIds = new Set(changes.hiddenVideos.newValue || []);
+    if (changes.hiddenChannels) hiddenChannels = readChannels(changes.hiddenChannels.newValue);
+    if (changes.hiddenVideos || changes.hiddenChannels) applyAll();
     return;
   }
   if (area !== 'sync') return;
