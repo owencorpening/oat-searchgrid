@@ -49,8 +49,20 @@ function resolvePlaywright() {
 const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome';
 const GRID_CSS = fs.readFileSync(path.join(ROOT, 'grid.css'), 'utf8');
 
+// Opens a page. On a busy machine Chrome now and then drops a navigation it has
+// just started (net::ERR_ABORTED). That says nothing about the extension, so try
+// again, and say so. Any other error still fails the run.
+async function goTo(page, url, options) {
+  for (let tries = 1; ; tries++) {
+    try { return await page.goto(url, options); } catch (err) {
+      if (tries === 3 || !/net::ERR_ABORTED/.test(err.message)) throw err;
+      console.log(`  (Chrome dropped a navigation to ${url.split('/').pop() || url}; trying again)`);
+    }
+  }
+}
+
 async function checkFixture(page, file) {
-  await page.goto(pathToFileURL(path.join(__dirname, 'fixtures', file)).href, {
+  await goTo(page, pathToFileURL(path.join(__dirname, 'fixtures', file)).href, {
     waitUntil: 'load',
   });
   await page.addStyleTag({ content: GRID_CSS });
@@ -130,7 +142,7 @@ async function loadWithContentScript(page, url, html, syncSettings = {}) {
       onChanged: { addListener: (f) => listeners.push(f) },
     } };
   }, syncSettings);
-  await page.goto(url, { waitUntil: 'load' });
+  await goTo(page, url, { waitUntil: 'load' });
   await page.addStyleTag({ content: GRID_CSS });
   await page.addScriptTag({ content: CONTENT_JS });
 }
@@ -340,7 +352,7 @@ async function checkAgeRow(browser) {
         local: { get: (d, cb) => cb(d), set: (o, cb) => cb() },
       } };
     }, sync);
-    await p.goto('https://popup.test/');
+    await goTo(p, 'https://popup.test/');
     await p.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'popup.js'), 'utf8') });
     await p.evaluate(() => document.dispatchEvent(new Event('DOMContentLoaded')));
     return p;
@@ -1215,7 +1227,7 @@ async function checkChannels(browser) {
     window.local = { hiddenVideos: ['v1', 'v2'], hiddenChannels: [{ id: '@alpha', name: '<b>Alpha</b>' }, { id: 'UC1', name: 'A very long channel name that does not fit the popup' }, { id: '@x', name: '@x' }] };
     window.chrome = { storage: { sync: { get: (d, cb) => cb(d) }, local: { get: (d, cb) => cb({ ...d, ...window.local }), set: (o, cb) => { Object.assign(window.local, o); cb(); } } } };
   });
-  await p.goto('https://popup.test/');
+  await goTo(p, 'https://popup.test/');
   await p.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'popup.js'), 'utf8') });
   await p.evaluate(() => document.dispatchEvent(new Event('DOMContentLoaded')));
   if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'channel-popup.png') });
@@ -1356,7 +1368,7 @@ async function checkRange(browser) {
     window.saved = { minAgeDays: 45, hideStreams: true };
     window.chrome = { storage: { sync: { get: (d, cb) => cb({ ...d, ...window.saved }), set: (o, cb) => { Object.assign(window.saved, o); cb(); } }, local: { get: (d, cb) => cb(d) } } };
   });
-  await p.goto('https://popup.test/');
+  await goTo(p, 'https://popup.test/');
   await p.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'popup.js'), 'utf8') });
   await p.evaluate(() => document.dispatchEvent(new Event('DOMContentLoaded')));
   check('popup shows saved values', await p.evaluate(() => [document.getElementById('newerPreset').value, document.getElementById('minAgeDays').value,
