@@ -270,6 +270,11 @@ has already seen.
 `npm run test:release` tests the script in temporary clones with a stand-in for
 GitHub. It isn't part of `npm test`, because the script runs that.
 
+GitHub Actions runs `npm test`, `npm run test:release` and a check of what the
+store zip holds (`scripts/check-package.sh`) on every pull request and on every
+push to `main`. `bin/release` waits for them. A new file that users need goes in
+`scripts/package.sh` and in the check.
+
 ## Development history
 
 Short log of scope decisions, not a commit-by-commit changelog (see
