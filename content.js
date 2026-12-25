@@ -29,6 +29,58 @@ let hiddenIds = new Set();
 // Kept in storage.local too, as hiddenChannels: [{ id, name }].
 let hiddenChannels = new Map();
 
+// What was read from each card, kept until YouTube changes that card, so a long
+// page isn't read again from the start for every 20 new results. The card holds
+// its own answers: one that is removed takes them with it. Answers only, never
+// what a setting makes of them, so settings apply to every card at once.
+let facts = new WeakMap();
+let factsLanguage;
+const CARDS = 'ytd-video-renderer, ytd-rich-item-renderer, ytd-search yt-lockup-view-model';
+
+function remembered(card, what, read) {
+  let known = facts.get(card);
+  if (!known) facts.set(card, known = {});
+  if (!(what in known)) known[what] = read(card);
+  return known[what];
+}
+
+// YouTube reuses a card element for another video, and changes links and texts
+// in place. Whatever changed, every card around it is read again. A card that is
+// put back is too: changes made while it was off the page weren't seen.
+function forget(records) {
+  for (const { type, attributeName, target, addedNodes, removedNodes } of records) {
+    if (type === 'childList' && !removedNodes.length && [...addedNodes].every(isOurButton)) continue;
+    // A class says which text is which inside a card. On the card itself it says
+    // nothing about the video, and this script puts one there.
+    let el = attributeName === 'class' ? target.parentElement : target;
+    for (; el; el = el.parentElement) facts.delete(el);
+    for (const node of addedNodes) {
+      if (node.nodeType !== Node.ELEMENT_NODE) continue;
+      facts.delete(node);
+      node.querySelectorAll('*').forEach((inner) => facts.delete(inner));
+    }
+  }
+}
+
+const isOurButton = (node) => node.nodeType === Node.ELEMENT_NODE && node.matches('.yt-grid-hide, .yt-grid-hide-channel');
+
+// Re-apply the filters and the order as more results load in (infinite scroll).
+// Links and texts that change in place only make their card be read again.
+const observer = new MutationObserver(onPageChange);
+function onPageChange(records) {
+  forget(records);
+  if (records.some(({ type }) => type === 'childList')) scheduleApply();
+}
+
+// Before the cards are gone through: what changed just now and wasn't reported
+// yet, and the page's language, which decides how every age and count is read.
+function catchUp() {
+  onPageChange(observer.takeRecords());
+  const language = document.documentElement.lang;
+  if (language !== factsLanguage) facts = new WeakMap();
+  factsLanguage = language;
+}
+
 // The video ID of a card, from its watch link. Null for playlists, channels,
 // shelves and anything else without a single video.
 function videoIdFor(renderer) {
@@ -106,11 +158,11 @@ function readChannels(list) {
 
 const ADS = 'ytd-ad-slot-renderer, ytd-search-pyv-renderer, ytd-promoted-sparkles-web-renderer';
 
-// Next to Hide: hides every video from the card's channel. Like Hide, it reads
-// the card at click time. Not there on an ad, or on a card with no channel link.
+// Next to Hide: hides every video from the card's channel. Like Hide, a click
+// reads the card again. Not there on an ad, or on a card with no channel link.
 function ensureChannelButton(renderer) {
   let btn = renderer.querySelector(':scope > .yt-grid-hide-channel');
-  const wanted = channelsOf(renderer).size > 0 && !renderer.closest(ADS);
+  const wanted = remembered(renderer, 'channels', channelsOf).size > 0 && !renderer.closest(ADS);
   if (!btn && !wanted) return;
   if (!btn) {
     btn = document.createElement('button');
@@ -130,6 +182,13 @@ function ensureChannelButton(renderer) {
     renderer.appendChild(btn);
   }
   if (btn.hidden === wanted) btn.hidden = !wanted;
+}
+
+// Once for each video on a card, and again if YouTube takes a button away.
+function addButtons(renderer) {
+  ensureHideButton(renderer);
+  ensureChannelButton(renderer);
+  return true;
 }
 
 // "Hidden: <channel>" with Undo, for 10 seconds, longer while it's pointed at
@@ -183,7 +242,7 @@ function applyChannels() {
   const shelves = new Set();
   if (hiddenChannels.size) {
     document.querySelectorAll(CHANNEL_CARDS).forEach((card) => {
-      if (card.closest(ADS) || ![...channelsOf(card).keys()].some((key) => hiddenChannels.has(key))) return;
+      if (card.closest(ADS) || ![...remembered(card, 'channels', channelsOf).keys()].some((key) => hiddenChannels.has(key))) return;
       const cell = gridCellFor(card);
       const shelf = cell.matches(SHELVES);
       gone.add(shelf ? card : cell);
@@ -434,7 +493,21 @@ function watchedOf(renderer) {
 
 const limitOf = (value) => (value > 0 ? value : 0);
 
+// A card's age in minutes, or null, and whether it is a past stream.
+function ageOf(renderer) {
+  let age = null;
+  let stream = false;
+  renderer.querySelectorAll(METADATA).forEach((span) => {
+    const a = ageInMinutes(span.textContent);
+    if (a === null) return;
+    age = a;
+    if (isPastStream(span.textContent)) stream = true;
+  });
+  return { age, stream };
+}
+
 // Watched, length and views. A video whose bar, length or views can't be read passes.
+// The bar is read every time: its width is a style, and those aren't watched for changes.
 function isFilteredOut(renderer) {
   if (settings.hideWatched === true) {
     const watched = watchedOf(renderer);
@@ -443,12 +516,12 @@ function isFilteredOut(renderer) {
   const shorter = limitOf(settings.shorterThan) * 60;
   const longer = limitOf(settings.longerThan) * 60;
   if (shorter || longer) {
-    const seconds = lengthOf(renderer);
+    const seconds = remembered(renderer, 'length', lengthOf);
     if (seconds !== null && ((shorter && seconds >= shorter) || (longer && seconds <= longer))) return true;
   }
   const least = limitOf(settings.minViews);
   if (!least) return false;
-  const views = viewsOf(renderer);
+  const views = remembered(renderer, 'views', viewsOf);
   return views !== null && views < least;
 }
 
@@ -493,34 +566,26 @@ function applyFilters() {
   const newest = limitInMinutes(settings.minAgeDays);
   const outCells = new Set();
   const sortBy = new Map(); // grid cell -> age or views, for applyOrder
+  catchUp();
   const removed = applyKinds();
   const gone = applyChannels();
-  document.querySelectorAll('ytd-video-renderer, ytd-rich-item-renderer, ytd-search yt-lockup-view-model').forEach((renderer) => {
-    const id = videoIdFor(renderer);
-    if (id !== null) {
-      ensureHideButton(renderer);
-      ensureChannelButton(renderer);
-    }
+  document.querySelectorAll(CARDS).forEach((renderer) => {
+    const id = remembered(renderer, 'id', videoIdFor);
+    if (id !== null) remembered(renderer, 'buttons', addButtons);
     const cell = gridCellFor(renderer);
     if (id !== null && hiddenIds.has(id)) {
       cell.style.display = 'none';
       return;
     }
-    let age = null;
-    let stream = false;
-    renderer.querySelectorAll(METADATA).forEach((span) => {
-      const a = ageInMinutes(span.textContent);
-      if (a !== null) age = a;
-      if (settings.hideStreams === true && isPastStream(span.textContent)) stream = true;
-    });
+    const { age, stream } = remembered(renderer, 'age', ageOf);
     const oneVideo = !cell.matches(NOT_ONE_VIDEO);
     if (oneVideo) {
-      const value = settings.order === 'newest' ? age : settings.order === 'views' ? viewsOf(renderer) : null;
+      const value = settings.order === 'newest' ? age : settings.order === 'views' ? remembered(renderer, 'views', viewsOf) : null;
       if (value !== null) sortBy.set(cell, value);
     }
     // No parsable date: the age filter can't judge it, so show it. This also
     // brings back a card that was hidden by the Hide button and then unhidden.
-    const out = isTooOld(age, limit) || (oneVideo && (isTooNew(age, newest) || stream || isFilteredOut(renderer)));
+    const out = isTooOld(age, limit) || (oneVideo && (isTooNew(age, newest) || (stream && settings.hideStreams === true) || isFilteredOut(renderer)));
     const onSearch = renderer.closest('ytd-search') !== null;
     if (onSearch) {
       if (out && !removed.has(cell) && !gone.has(cell) && !gone.has(renderer)) outCells.add(cell);
@@ -783,9 +848,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
   applyAll();
 });
 
-// Re-apply the filters and the order as more results load in (infinite scroll)
-const observer = new MutationObserver(scheduleApply);
-observer.observe(document.body, { childList: true, subtree: true });
+observer.observe(document.body, {
+  childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['href', 'class'],
+});
 
 // YouTube is a single-page app: navigating between pages by using its own
 // search box or nav links is a client-side route change (history.pushState),

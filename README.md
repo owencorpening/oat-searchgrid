@@ -406,7 +406,8 @@ mistaken for an oversight later.
   its markup comes from two other open source tools (named in `content.js`, at
   `WATCHED_BAR`). Covered by the tests only.
   Long search pages: two `:has()` rules in grid.css made Chrome restyle the whole
-  page for every new batch, and are now plain. Timings, and what is still slow:
+  page for every new batch, and are now plain. What was read from a card is
+  remembered until YouTube changes that card. Timings, and what is still slow:
   [docs/many-results.md](docs/many-results.md).
 
 ## Trademark

@@ -73,6 +73,22 @@ function setUp({ layout, sync, local }) {
     constructor(f) { super((...a) => { m.observerRuns++; f(...a); }); }
   };
 
+  // After countCards, cardsRead gives the cards that content.js looked into since the last call. Not
+  // on by itself, because it would slow down what measure-many-results.mjs times.
+  const looked = new Set();
+  const isCard = 'ytd-video-renderer, ytd-rich-item-renderer, ytd-search yt-lockup-view-model, ytd-search ytd-playlist-renderer';
+  window.countCards = () => {
+    for (const name of ['querySelector', 'querySelectorAll']) {
+      const original = Element.prototype[name];
+      Element.prototype[name] = function (...a) {
+        if (this.matches(isCard)) looked.add(this);
+        return original.apply(this, a);
+      };
+    }
+  };
+  window.cardsOnPage = () => [...document.querySelectorAll(isCard)];
+  window.cardsRead = () => { const list = [...looked]; looked.clear(); return list; };
+
   let made = 0;
   const AGES = ['3h ago', '2d ago', '3w ago', '5mo ago', '11mo ago', '2y ago', '4y ago', 'Streamed 1y ago', 'Streamed 6d ago', '9y ago'];
   const video = () => {
@@ -134,15 +150,20 @@ function setUp({ layout, sync, local }) {
 }
 
 // Opens an empty page of this layout with content.js running, or another script in its place.
+// settings: a name from SETTINGS, or { sync, local } as saved.
 export async function openLongPage(page, layout, settings, contentJs = read('content.js')) {
   const url = 'https://www.youtube.com/' + (layout === 'home' ? '' : 'results?search_query=bridge');
   await page.route('https://www.youtube.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: PAGE(layout) }));
   await page.goto(url, { waitUntil: 'load' });
   await page.addStyleTag({ content: read('grid.css') });
-  await page.evaluate(setUp, { layout, sync: { ...SETTINGS[settings] }, local: settings === 'all' ? HIDDEN : {} });
+  await page.evaluate(setUp, { layout, sync: {}, local: {}, ...savedAs(settings) });
   await page.addScriptTag({ content: contentJs });
   await page.evaluate(() => window.settle());
 }
+
+// The saved settings behind a name from SETTINGS.
+export const savedAs = (settings) => (typeof settings === 'object' ? settings
+  : { sync: { ...SETTINGS[settings] }, local: settings === 'all' ? HIDDEN : {} });
 
 export const addBatch = (page) => page.evaluate((size) => { window.addBatch(size); return window.settle(); }, BATCH);
 
