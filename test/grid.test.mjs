@@ -1192,7 +1192,9 @@ async function checkChannels(browser) {
   await loadWithContentScript(page, ROW_URL, fs.readFileSync(path.join(__dirname, 'fixtures', 'signed-in.html'), 'utf8')
     .replace(/<\/ytd-item-section-renderer>/, `</ytd-item-section-renderer>${section(CHANNEL_CARDS.map((c) => CHANNEL_KINDS['signed-in.html'](...c)).join(''))}`), { cardWidth: 150 });
   await page.hover('[data-ch="b1"]');
-  await page.waitForTimeout(250);
+  // The buttons fade in. Wait for that, not for a fixed time, which a slow machine outlasts.
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-ch="b1"] > button')].every((b) => getComputedStyle(b).opacity === '1'))
+    .catch(() => {}); // the check below says what is wrong
   check('narrow card: both buttons fit, side by side', await page.evaluate(() => {
     const card = document.querySelector('[data-ch="b1"]');
     const [c, one, all] = [card, ...card.querySelectorAll(':scope > button')].map((el) => el.getBoundingClientRect());

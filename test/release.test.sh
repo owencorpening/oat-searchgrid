@@ -31,6 +31,8 @@ fresh() {
   mkdir "$R"; (cd "$SRC" && git ls-files -co --exclude-standard -z | xargs -0 tar cf - ) | tar xf - -C "$R"
   cd "$R" || exit 1; git init -q -b main
   [ "${1:-}" = real ] || sed -i 's/"test": "[^"]*"/"test": "true"/' package.json
+  # Right after a release "Unreleased" is empty, and there would be nothing to release here.
+  sed -i 's/^## Unreleased$/&\n\n- A change for this test./' CHANGELOG.md
   git add -A; git commit -qm start; git clone -q --bare . "$GH_ORIGIN"; git remote add origin "$GH_ORIGIN"; git fetch -q; git branch -qu origin/main
   START=$(git rev-parse HEAD)
 }
@@ -48,10 +50,10 @@ ok "dry run calls gh for nothing and pushes nothing" "[ ! -s \"$GH_LOG\" ] && [ 
 ok "the listing's text is printed as it is in the file" "grep -qF \"\$(grep -m1 'Search results on YouTube come as' store/listing.md)\" \"$W/log\" && grep -q 'https://owensappliedthinking.com/tools/search-grid/privacy/' \"$W/log\""
 
 [ -z "${FULL:-}" ] || { sed -i 's/"test": "[^"]*"/"test": "true"/' package.json; commit stub; } # the real tests once is enough
-rel "$NEXT"
+D=$(date +%F); rel "$NEXT" # D or, over midnight, the day after
 M=$(git rev-parse HEAD)
 ok "release: bumped, merged, tidied up" "[ $code = 0 ] && [ -z \"\$(git status --porcelain)\" ] && [ \"\$(git branch | wc -l)\" = 1 ] && grep -q '\"version\": \"$NEXT\"' manifest.json && grep -q '\"version\": \"$NEXT\"' package.json && [ \$(git ls-remote --heads origin | wc -l) = 1 ]"
-ok "release: the changelog has a dated section and an empty Unreleased" "[ \"\$(sed -n '/^## /p' CHANGELOG.md | head -2 | paste -sd'|')\" = \"## Unreleased|## $NEXT (\$(date +%F))\" ]"
+ok "release: the changelog has a dated section and an empty Unreleased" "sed -n '/^## /p' CHANGELOG.md | head -2 | paste -sd'|' | grep -qxF -e \"## Unreleased|## $NEXT ($D)\" -e \"## Unreleased|## $NEXT (\$(date +%F))\""
 ok "release: the tag command has the merge commit, and no tag was made" "grep -q 'git tag v$NEXT $M && git push origin v$NEXT' \"$W/log\" && [ -z \"\$(git tag)\$(git ls-remote --tags origin)\" ]"
 rel "$NEXT"
 ok "run again: prints the steps without a second pull request" "[ $code = 0 ] && grep -q 'git tag v$NEXT $M' \"$W/log\" && [ \$(grep -c 'pr create' \"$GH_LOG\") = 1 ]"
@@ -79,7 +81,7 @@ fresh; sed -i 's/"version": "[^"]*"/"version": "9.9.9"/' package.json; commit di
 
 fresh; sed -i 's/"test": "true"/"test": "sleep 30"/' package.json; commit slow
 bin/release "$NEXT" > "$W/log" 2>&1 & p=$!
-until grep -q '== Checks' "$W/log" 2> /dev/null; do sleep 0.2; done; sleep 0.5; pkill -TERM -P $p npm 2> /dev/null; kill -TERM $p; wait $p; code=$?
+until grep -q '== Checks' "$W/log" 2> /dev/null || ! kill -0 $p 2> /dev/null; do sleep 0.2; done; sleep 0.5; pkill -TERM -P $p npm 2> /dev/null; kill -TERM $p; wait $p; code=$?
 stops "interrupted during the checks" "edits are undone"
 
 fresh; mkdir -p .github/workflows; echo 'on: pull_request' > .github/workflows/t.yml; commit ci

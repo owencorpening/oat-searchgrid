@@ -1,0 +1,37 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # The layout and settings tests, in the runner's own Chrome.
+  grid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Only the driver, no browser. The version is pinned; raise it by hand.
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.66.1
+      - run: google-chrome --version
+      - run: npm test
+
+  # The release script, with a stand-in for GitHub, and the store package.
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm run package
+      - run: scripts/check-package.sh
+      - run: npm run test:release
