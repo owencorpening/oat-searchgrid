@@ -25,6 +25,7 @@ What it does
 • Hide past live streams. One checkbox in the popup, off until you turn it on.
 • Filter by length and views. Keep only videos longer or shorter than you choose, or with at least so many views. Off until you turn it on.
 • Newest first. Sort the search results loaded so far by upload date, with new results sorted in as you scroll. Off until you turn it on.
+• Most viewed. Or sort those results by view count, highest first. Off until you turn it on.
 • Hide Shorts, and hide suggestion rows such as "People also watched", in search results. Two checkboxes, both off until you turn them on.
 • See how many videos were hidden, and show them again with one click.
 • Works signed in or signed out, and keeps working as more results load while you scroll.
@@ -33,13 +34,13 @@ What it does
 • Hide channel, next to it, removes everything from a channel at once, with Undo. The popup lists your hidden channels so you can bring any of them back. Your hide lists stay on this computer.
 
 How to use it
-Pick an age in the row above the search results; it applies at once. For the card width, newer than, past streams, length, views, newest first, Shorts and shelves, or a custom number of days, click the toolbar icon, make your change and press Save. No reload needed.
+Pick an age in the row above the search results; it applies at once. For the card width, newer than, past streams, length, views, order, Shorts and shelves, or a custom number of days, click the toolbar icon, make your change and press Save. No reload needed.
 
 Privacy
 It collects nothing and sends nothing anywhere. Its only permission is to save its own data: its settings, which Chrome may sync to your other computers if Chrome sync is on, and the lists of videos and channels you hid, which stay on this computer.
 
 Limits
-The recency filter works on the results YouTube has loaded; it doesn't fetch extra ones. It reads YouTube's date text ("3 days ago"), so it works when YouTube is in English, Spanish, Portuguese, French, German, Hindi, Japanese or Indonesian. Ages come from YouTube's rounded text, such as "5y ago" or "3 weeks ago", so the filter and the edges of a range are approximate: "1 year ago" can be almost two years. Hide past streams goes by YouTube's "Streamed" label, so premieres stay. Newest first sorts the results loaded so far by those same rounded ages, so videos that both say "3 days ago" stay in YouTube's order, and items with no date come after the dated videos. Past live streams and premieres are filtered by their date too. Only streams that are live now and items with no date, such as upcoming videos and Shorts shelves, are always shown. The length and views filters use what each card shows, with YouTube's rounded view counts, and leave a video alone if it shows neither.
+The recency filter works on the results YouTube has loaded; it doesn't fetch extra ones. It reads YouTube's date text ("3 days ago"), so it works when YouTube is in English, Spanish, Portuguese, French, German, Hindi, Japanese or Indonesian. Ages come from YouTube's rounded text, such as "5y ago" or "3 weeks ago", so the filter and the edges of a range are approximate: "1 year ago" can be almost two years. Hide past streams goes by YouTube's "Streamed" label, so premieres stay. Newest first sorts the results loaded so far by those same rounded ages, so videos that both say "3 days ago" stay in YouTube's order, and items with no date come after the dated videos. Most viewed does the same with YouTube's rounded view counts. Only what you see changes: the Tab key and screen readers keep YouTube's order. Past live streams and premieres are filtered by their date too. Only streams that are live now and items with no date, such as upcoming videos and Shorts shelves, are always shown. The length and views filters use what each card shows, with YouTube's rounded view counts, and leave a video alone if it shows neither.
 
 Free and open source (MIT): https://github.com/owencorpening/oat-searchgrid
 Support: https://owensappliedthinking.com/tools/search-grid/
@@ -76,13 +77,13 @@ caption in large type along the top.
 ## Privacy practices tab
 
 **Single purpose**
-Changes how YouTube shows lists of videos: a grid layout for search results, an optional newest-first order, and optional filters that hide videos by age, length or view count, past live streams, Shorts, suggestion shelves, and videos or channels the user chose to hide.
+Changes how YouTube shows lists of videos: a grid layout for search results, an optional newest-first or most-viewed order, and optional filters that hide videos by age, length or view count, past live streams, Shorts, suggestion shelves, and videos or channels the user chose to hide.
 
 **Permission justification: storage**
 Saves the user's settings (card width, maximum and minimum video age, whether to hide past streams, length and view limits, order, and whether to hide Shorts and suggestion shelves) so they persist between visits, and the lists of videos and channels the user hid with the Hide buttons, kept in this browser only.
 
 **Host permission justification: https://www.youtube.com/***
-The extension's only job is to change the layout of YouTube pages. Its content script runs only on youtube.com, reads the date, length, view count and links shown on each result, and hides cards outside the user's settings or puts the newest first. Nothing is read from or sent to anywhere else.
+The extension's only job is to change the layout of YouTube pages. Its content script runs only on youtube.com, reads the date, length, view count and links shown on each result, and hides cards outside the user's settings or sorts them by date or view count. Nothing is read from or sent to anywhere else.
 
 **Remote code:** No, I am not using remote code.
 

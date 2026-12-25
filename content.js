@@ -1,6 +1,6 @@
 // maxAgeDays hides older videos, minAgeDays newer ones: 0 = off. A fraction is
 // allowed: the Hour preset is 1/24.
-// order: 'youtube' or 'newest'.
+// order: 'youtube', 'newest' or 'views'. Anything else is YouTube's order.
 // shorterThan and longerThan are minutes, minViews is a number of views: 0 = off.
 const DEFAULTS = {
   cardWidth: 320, maxAgeDays: 0, order: 'youtube', hideShorts: false, hideShelves: false,
@@ -456,7 +456,7 @@ function applyFilters() {
   const limit = limitInMinutes(settings.maxAgeDays);
   const newest = limitInMinutes(settings.minAgeDays);
   const outCells = new Set();
-  const ages = new Map(); // grid cell -> age, for applyOrder
+  const sortBy = new Map(); // grid cell -> age or views, for applyOrder
   const removed = applyKinds();
   const gone = applyChannels();
   document.querySelectorAll('ytd-video-renderer, ytd-rich-item-renderer, ytd-search yt-lockup-view-model').forEach((renderer) => {
@@ -478,7 +478,10 @@ function applyFilters() {
       if (settings.hideStreams === true && isPastStream(span.textContent)) stream = true;
     });
     const oneVideo = !cell.matches(NOT_ONE_VIDEO);
-    if (age !== null && oneVideo) ages.set(cell, age);
+    if (oneVideo) {
+      const value = settings.order === 'newest' ? age : settings.order === 'views' ? viewsOf(renderer) : null;
+      if (value !== null) sortBy.set(cell, value);
+    }
     // No parsable date: the age filter can't judge it, so show it. This also
     // brings back a card that was hidden by the Hide button and then unhidden.
     const out = isTooOld(age, limit) || (oneVideo && (isTooNew(age, newest) || stream || isFilteredOut(renderer)));
@@ -489,7 +492,7 @@ function applyFilters() {
     }
     cell.style.display = out && !(onSearch && showHidden) ? 'none' : '';
   });
-  applyOrder(ages);
+  applyOrder(sortBy);
   return outCells.size;
 }
 
@@ -505,23 +508,27 @@ function applyKinds() {
     getComputedStyle(cell).getPropertyValue('--yt-grid-removed').trim() === '1'));
 }
 
-// Newest first. Each dated video's CSS "order" is its age in minutes, so the
-// grid sorts itself: equal ages keep YouTube's order, and results that load
-// later fall into place. YouTube's own elements are never moved, and taking
+// Newest first and Most viewed. Each video's CSS "order" is its place among the
+// ages or view counts on the page, so the grid sorts itself: equal ones share a
+// place and keep YouTube's order, and results that load later fall into place.
+// A place, not the count itself: "order" has a limit, and grid.css uses the
+// numbers from 1000000000. YouTube's own elements are never moved, and taking
 // the numbers and the class away gives back its order. grid.css puts what has
-// no number after the dated videos and the "load more" row last. Only styles
+// no number after the sorted videos and the "load more" row last. Only styles
 // change here, which the observer below doesn't watch, so this can't loop.
-const NEWEST_CLASS = 'yt-grid-newest';
+const SORTED_CLASS = 'yt-grid-sorted';
 // Shelves and ads can hold dated videos, and a playlist links to one; none of
 // them is a single dated video.
 const NOT_ONE_VIDEO = 'ytd-shelf-renderer, ytd-reel-shelf-renderer, grid-shelf-view-model, ' +
   'ytd-horizontal-card-list-renderer, ytd-ad-slot-renderer, ytd-search-pyv-renderer, ' +
   'ytd-promoted-sparkles-web-renderer, :has(yt-collections-stack)';
-function applyOrder(ages) {
-  const newest = settings.order === 'newest';
-  document.documentElement.classList.toggle(NEWEST_CLASS, newest);
+function applyOrder(sortBy) {
+  const sorted = settings.order === 'newest' || settings.order === 'views';
+  const places = [...new Set(sortBy.values())].sort((a, b) => (settings.order === 'views' ? b - a : a - b));
+  const placeOf = new Map(places.map((value, i) => [value, String(i + 1)]));
+  document.documentElement.classList.toggle(SORTED_CLASS, sorted);
   document.querySelectorAll(SEARCH_GRID + ' > *').forEach((cell) => {
-    const order = newest && ages.has(cell) ? String(ages.get(cell)) : '';
+    const order = sortBy.has(cell) ? placeOf.get(sortBy.get(cell)) : '';
     if (cell.style.order !== order) cell.style.order = order;
   });
 }

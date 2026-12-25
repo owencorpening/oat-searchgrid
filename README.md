@@ -26,6 +26,8 @@ A free Chrome extension for YouTube:
 - **Newest first.** Set **Order** in the popup to sort the search results
   loaded so far by the age YouTube shows. More results are sorted in as they
   load. Off by default, which keeps YouTube's own order.
+- **Most viewed.** The other choice in **Order**: sorts the loaded search
+  results by the view count YouTube shows, highest first.
 - **Length and views.** In the popup, keep only videos longer or shorter than
   a number of minutes, or with at least so many views, on search results and
   the home page. The row counts those too, and can show them. Off by default.
@@ -61,8 +63,8 @@ videos and channels you hid, in your browser.
 **Limits:** the recency filter works on the results YouTube has loaded. It
 doesn't fetch extra ones, so a short limit such as Hour can leave few or
 no videos until you scroll or change YouTube's own filters. It reads
-YouTube's date text ("3d ago", "hace 2 semanas"), so the age limit and Newest
-first only work with YouTube in one of these languages: English, Spanish,
+YouTube's date text ("3d ago", "hace 2 semanas"), so the age limit, Newest
+first and Most viewed only work with YouTube in one of these languages: English, Spanish,
 Portuguese, French, German, Hindi, Japanese or Indonesian. In any other
 language they leave every video alone. Search Grid's own buttons and popup
 are in English. Ages come from YouTube's rounded text, such
@@ -96,6 +98,14 @@ playlists, shelves, ads) goes after the dated videos. When more results load,
 newer ones go in above that group, so you may need to scroll back up to see
 them; the card you're looking at stays where it is. Only what you see changes:
 the Tab key and screen readers still follow YouTube's order.
+
+Most viewed works the same way, with the same limits. It sorts the results
+loaded so far, not every video that matches, and goes by YouTube's rounded
+counts: two videos that both say "1.2M views" stay in YouTube's order. "No
+views" comes last of the videos with a count. Anything without a count (live
+now, channels, playlists, shelves, ads, and members-only videos that show none)
+goes after those. Sorting by rating isn't possible: YouTube doesn't show ratings
+on the cards.
 
 **Hide Shorts** and **Hide suggestion shelves** only affect search results, not the home page. **Hide
 Shorts** goes by links: an item whose video links are all Shorts is hidden, so
@@ -145,7 +155,7 @@ Click the extension icon to open the popup:
 | Hide videos older than | Any, Hour, Day, Week, Month (30 days), Year (365 days), or Custom with a number of days. The same setting as the row above search results, where one click applies it with no Save. Applies on both search results and the homepage. Past streams and premieres ("Streamed 4y ago") count too. Only streams live now and undated items (e.g. upcoming videos, homepage shorts-shelf cards) are always shown. | Any (off) |
 | Longer than, Shorter than (min) | Hides videos that are not longer, or not shorter, than this many minutes. `4.5` works. Search results and the home page. Videos with no length on the card stay. | Empty (off) |
 | At least this many views | Hides videos with fewer views. Search results and the home page. Videos with no view count on the card stay. | Empty (off) |
-| Order | YouTube's order, or Newest first: sorts the search results loaded so far by YouTube's rounded ages. Search results only; the home page keeps its order. | YouTube's order |
+| Order | YouTube's order, Newest first or Most viewed. Sorts the search results loaded so far, by YouTube's rounded ages or view counts. The Tab key and screen readers keep YouTube's order. Search results only; the home page keeps its order. | YouTube's order |
 | Hide Shorts | Removes Shorts shelves and single Shorts from search results. | Off |
 | Hide suggestion shelves | Removes rows such as "People also watched" from search results. | Off |
 
@@ -178,12 +188,14 @@ no tab reload needed.
   `viewsOf` the view count next to the age; comments there say where each was
   seen. A bare number counts as views only right before the age, so a channel
   called "1975" isn't misread. Something unreadable is never hidden.
-- **Newest first.** `content.js` sets each dated video's CSS `order` to its
-  age in minutes, and `grid.css` puts undated items after them and the "load
-  more" row last. YouTube's elements are never moved, so turning it off gives
+- **Newest first and Most viewed.** `content.js` ranks the ages or view counts
+  on the page and sets each video's CSS `order` to its place, so equal ones keep
+  YouTube's order and a count in the billions stays far below the limit on
+  `order`. `grid.css` puts items without one after them and the "load more" row
+  last. YouTube's elements are never moved, so turning it off gives
   back its order exactly. All results sort together where the sections share
   one grid; in the per-section fallback each section is sorted on its own.
-  A shelf, ad or playlist never counts as a dated video, even with one inside.
+  A shelf, ad or playlist never counts as a video, even with one inside.
 - **Hide Shorts and suggestion shelves.** `content.js` puts a class on the page
   root for each setting, and rules in `grid.css` do the hiding. They look at an
   item's links (`/shorts/` or `/watch`), not its title, so they work in any
@@ -355,6 +367,9 @@ mistaken for an oversight later.
   searches (2026-12-24) for the shelves. Single Shorts results and
   `ytd-reel-shelf-renderer` weren't seen live, only in the fixtures.
   An Order setting, Newest first, sorts the loaded search results by age.
+  Most viewed, added later, sorts them by view count. Sorting and loading more
+  were checked on one live signed-out search (2026-12-24), which had only videos
+  with a count; the rest is covered by the fixtures.
   Checked on one live signed-out search (2026-12-24) as well as the fixtures.
   Ages are read in seven more languages. Checked on one live signed-out
   search in Spanish (2026-12-24); the others are covered by the tests.
