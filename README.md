@@ -275,6 +275,12 @@ store zip holds (`scripts/check-package.sh`) on every pull request and on every
 push to `main`. `bin/release` waits for them. A new file that users need goes in
 `scripts/package.sh` and in the check.
 
+A Firefox package is being prepared and isn't published. `npm run
+package:firefox` makes it from the Chrome package with a changed manifest, `npm
+run lint:firefox` runs Mozilla's checks on it, and `npm run test:firefox` tries
+it in a real Firefox with a temporary profile. Results and what's left:
+[docs/firefox-port.md](docs/firefox-port.md).
+
 ## Development history
 
 Short log of scope decisions, not a commit-by-commit changelog (see

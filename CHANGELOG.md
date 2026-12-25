@@ -6,6 +6,8 @@ What changed for people who use Search Grid. New entries go under "Unreleased";
 
 ## Unreleased
 
+- Nothing changes in Chrome: `npm run package:firefox` makes a Firefox package from the same files, for trying out. It isn't published. (#24)
+
 ## 1.4.0 (2026-12-25)
 
 - A row above the search results hides videos older than an hour, day, week, month or year with one click. It says how many are hidden and can show them again. The popup has the same choices, plus any number of days. (#43)

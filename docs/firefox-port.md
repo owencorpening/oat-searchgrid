@@ -1,27 +1,67 @@
-# Firefox port: what it would take
+# Firefox port
 
-Research for [#24](https://github.com/owencorpening/oat-searchgrid/issues/24),
-2026-12-24, on version 1.3.1. Nothing was submitted and no account was made.
+For [#24](https://github.com/owencorpening/oat-searchgrid/issues/24). Researched
+2026-12-24 on version 1.3.1; built and tried in Firefox 2026-12-25 on 1.4.0.
+Nothing was submitted and no account was made.
 
-## Recommendation: go
+## Where it stands: ready to submit
 
-It's a small job. The code needs no changes that I could find; the manifest
-needs a shorter name and one extra block. **About half a day of work**, plus
-Owen's time for the listing. The condition: try it on real YouTube in Firefox
-before submitting, because that hasn't been done yet.
+The package is built, passes Mozilla's checks and works in Firefox 162,
+including one signed-out search on real YouTube. No code changed, only the
+manifest. What's left is Owen's: [the steps](#owens-steps-to-submit).
 
-## What has to change
+| Command | What it does |
+| :--- | :--- |
+| `npm run package:firefox` | Makes the Chrome zip as before, then `dist/search-grid-<version>-firefox.zip` from it with a changed manifest |
+| `npm run lint:firefox` | Mozilla's checks, `web-ext` 10.10.0 |
+| `npm run test:firefox` | Tries the package in a headless Firefox with a temporary profile, on made-up pages. Needs Firefox; `FIREFOX_PATH` picks another one |
+| `npm run test:firefox -- live` | One signed-out search on real YouTube |
 
-| What | Why | Size |
+`npm test` still covers Chrome only. GitHub Actions makes and lints the Firefox
+package but doesn't start Firefox.
+
+## Tried in Firefox 162 (2026-12-25)
+
+**On made-up pages**, with the package really installed: the grid on the
+signed-out and signed-in fixtures, all six ages in the age row, Newest first,
+past streams, newer than, Hide Shorts, Hide shelves, card width, hiding a video
+and a channel, Undo, both remembered after a reload, and unhiding from the
+popup. Settings saved in the popup reach the open page without a reload, and so
+does turning them all off. Everything passed.
+
+**On real YouTube**, one signed-out search ("soccer"): YouTube sent the page the
+extension expects. All 20 videos were `ytd-video-renderer`, and all 20 had an
+age, a length and a channel link where the extension looks. The grid had three
+columns, with the age row above it and both Hide buttons on every video. "Year"
+hid nothing, because no result was that old, so hiding by age was seen only on
+the made-up pages.
+
+### Differences from Chrome
+
+- **Removing the extension with YouTube open:** Firefox drops the grid at once,
+  Chrome keeps it until a reload. In both, the age row and the Hide buttons stay
+  until a reload.
+- No other difference was found.
+
+### Not checked
+
+- Signed in, the home page on real YouTube, and scrolling for more results there.
+- Firefox 140, the oldest version it allows. Only 162 was run.
+- The popup in its small window: it was opened as a page in a tab.
+- Whether Firefox Sync carries the settings to another computer.
+
+## What changes in the manifest
+
+| What | Why | State |
 | :--- | :--- | :--- |
-| A name of 45 characters or fewer | `web-ext lint` rejects the current one (69). "Search Grid & Recency Filter for YouTube™" is 41 and passes. | Tiny |
-| An add-on ID, `browser_specific_settings.gecko.id` | [Required for Manifest V3](https://extensionworkshop.com/documentation/develop/extensions-and-the-add-on-id/). Choose it once: it identifies the add-on from then on. | Tiny |
-| `data_collection_permissions: { "required": ["none"] }` | [Required for new extensions since 2025-11-03](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/). "None" is true here: it collects nothing. | Tiny |
-| `strict_min_version: "140.0"` | The first version with the built-in data consent the line above uses. | Tiny |
-| A second package | The Chrome name can stay as it is, so `scripts/package.sh` would write a Firefox zip with its own manifest changes. | 1 hour |
-| Wording | The listing and privacy text mention Chrome sync; Firefox has its own. | 30 min |
+| A name of 45 characters or fewer | `web-ext lint` rejects the current one (69). "Search Grid & Recency Filter for YouTube™" is 41 and passes. | Done |
+| An add-on ID, `browser_specific_settings.gecko.id` | [Required for Manifest V3](https://extensionworkshop.com/documentation/develop/extensions-and-the-add-on-id/). Choose it once: it identifies the add-on from then on. | Done |
+| `data_collection_permissions: { "required": ["none"] }` | [Required for new extensions since 2025-11-03](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/). "None" is true here: it collects nothing. | Done |
+| `strict_min_version: "140.0"` | The first version with the built-in data consent the line above uses. | Done |
+| A second package | `scripts/package-firefox.sh` makes the changes above; the Chrome package keeps its name and manifest. | Done |
+| Wording | The listing text mentions Chrome sync; Firefox has its own. See the steps below. | Owen, in the listing |
 
-The block to add:
+The added block:
 
 ```json
 "browser_specific_settings": {
@@ -33,7 +73,8 @@ The block to add:
 }
 ```
 
-The ID is a suggestion. It has to look like an email address but needn't be one.
+The ID has to look like an email address but needn't be one. It can be changed
+until the first upload, in `scripts/package-firefox.sh`, and never after.
 
 ## APIs
 
@@ -52,56 +93,46 @@ the `chrome.` prefix with callbacks, which is how they're written here.
 
 ## Lint
 
-`web-ext` 10.10.0, run on copies in a temporary folder:
+`web-ext` 10.10.0, by `npm run lint:firefox`.
 
-| Build | Errors | Warnings |
-| :--- | :--- | :--- |
-| 1.3.1 as it is | 2 (name too long, no add-on ID) | 5 (no data collection key; 4 about `storage.sync` with no ID) |
-| With the changes above | 0 | 1 (Firefox for Android has the data consent key only from 142) |
-| The same, plus `"gecko_android": { "strict_min_version": "142.0" }` | 0 | 0 |
+The 1.4.0 Firefox package has **0 errors and 1 warning**
+(`KEY_FIREFOX_ANDROID_UNSUPPORTED_BY_MIN_VERSION`): Firefox for Android has the
+data consent key only from version 142, and the package says 140.
 
 The one warning doesn't block an upload. It's about a platform this port leaves
 out, so the block above does without the Android key.
 
-## Listing on addons.mozilla.org
+## Owen's steps to submit
 
-The steps, from [Mozilla's guide](https://extensionworkshop.com/documentation/publish/submitting-an-add-on/):
+From [Mozilla's guide](https://extensionworkshop.com/documentation/publish/submitting-an-add-on/),
+read 2026-12-24:
 
-1. Sign in with a Mozilla account (Owen).
-2. In the Developer Hub choose **Submit a New Add-on**, then **On this site**.
-3. Upload the zip. It runs the same checks as the lint above.
-4. Pick the platforms: desktop Firefox only.
-5. Say whether source code is needed. It isn't: nothing is minified or built.
-6. Fill in name, summary (250 characters at most), description, categories,
-   license (MIT), support details and privacy policy. Notes for reviewers can
-   say: no account needed, search for anything on youtube.com.
+1. Decide whether to publish, and whether the ID above is the one to keep.
+2. Try it signed in: `npm run package:firefox`, then in Firefox open
+   `about:debugging#/runtime/this-firefox`, **Load Temporary Add-on**, and pick
+   the `-firefox.zip`. Look at a search, the home page and the popup. It goes
+   away when Firefox closes.
+3. Sign in to the [Developer Hub](https://addons.mozilla.org/developers/) with a
+   Mozilla account. Choose **Submit a New Add-on**, then **On this site**.
+4. Upload `dist/search-grid-<version>-firefox.zip`. It runs the same checks as
+   the lint; expect the one warning.
+5. Platforms: desktop Firefox only, not Android.
+6. Source code: not needed. Nothing is minified or built.
+7. The listing. Take the description from `store/listing.md`, and change "Chrome
+   may sync ... if Chrome sync is on" to "Firefox may sync ... if Firefox Sync is
+   on". Keep the line saying it isn't made or endorsed by Google or YouTube.
+   - Summary (250 characters at most): the manifest's description fits.
+   - License: MIT. Privacy policy:
+     https://owensappliedthinking.com/tools/search-grid/privacy/. It speaks only of
+     Chrome's storage today, so it needs a line about Firefox first (the page is
+     made in `oat-tools`, `tools/site/lib/writeSite.js`).
+   - Screenshots: new ones, taken in Firefox.
+   - Notes for reviewers: "No account needed. Search for anything on
+     youtube.com."
 
 It's published after the automatic checks, and Mozilla may review it by hand
-later.
+later. Each release after that means one more upload.
 
 [The rules](https://extensionworkshop.com/documentation/publish/add-on-policies/)
 that matter here, all met today: it does only what it says, loads no remote
-code, is readable as shipped, and sends no data. The listing should keep the
-line saying it isn't made or endorsed by Google or YouTube.
-
-## Effort
-
-| Part | Who | Time |
-| :--- | :--- | :--- |
-| Firefox manifest and packaging, with a test | Code | 1–2 hours |
-| Try it on YouTube: search, home page, popup, hide button, signed in and out | Owen | 30 min |
-| Fix what that turns up | Code | 0–2 hours |
-| Account, listing, new screenshots in Firefox | Owen | 1 hour |
-
-After that, each release means one more upload.
-
-## Not checked
-
-- **It hasn't been run in Firefox.** The computer was too low on memory to open
-  another browser safely. The API and CSS points come from Mozilla's
-  documentation, the lint and reading the code. The test suite only drives
-  Chrome.
-- Whether YouTube sends Firefox the same page structure. The grid and the date
-  filter both depend on it, so this is the main risk.
-- How many people would install it. Mozilla's store is smaller than Chrome's;
-  the case for the port is that it costs little.
+code, is readable as shipped, and sends no data.
