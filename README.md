@@ -21,6 +21,9 @@ A free Chrome extension for YouTube:
 - **Newest first.** Set **Order** in the popup to sort the search results
   loaded so far by the age YouTube shows. More results are sorted in as they
   load. Off by default, which keeps YouTube's own order.
+- **Length and views.** In the popup, keep only videos longer or shorter than
+  a number of minutes, or with at least so many views, on search results and
+  the home page. The row counts those too, and can show them. Off by default.
 - **Hide Shorts, or suggestion shelves.** Two checkboxes in the popup remove
   Shorts and rows such as "People also watched" from search results, so the
   grid isn't broken up. Both are off by default.
@@ -32,7 +35,7 @@ A free Chrome extension for YouTube:
   as usual; the recency filter then hides anything older than your limit
   from what's left.
 
-The card width, the age limit, the order and the two checkboxes are all in the toolbar popup, where they
+The card width, the age limit, length and views, the order and the two checkboxes are all in the toolbar popup, where they
 apply as soon as you press **Save**. The row and the popup share one age
 limit.
 
@@ -59,6 +62,12 @@ and premieres ("Streamed 4y ago") are filtered like any other video; outside
 English that covers streams, but not a premiere YouTube labels as one. Only
 streams that are live now and items with no date, such as upcoming videos
 and Shorts shelves, are always shown.
+
+Length and views are read from the badge and the text on each card. A video
+that shows neither, a live or upcoming one, a playlist or a Short is left alone.
+Views are YouTube's rounded numbers ("1.2K"). Lengths work in any language;
+views in the same eight as ages, though only English was seen on YouTube, and
+the others go by standard number formats.
 
 Newest first has limits too. It sorts what YouTube has loaded, not every
 video that matches, and by those same rounded ages: videos that all say "3d
@@ -104,6 +113,8 @@ Click the extension icon to open the popup:
 | --- | --- | --- |
 | Card min width (px) | Lower values pack more columns per row (grid uses `auto-fill`, so column count adapts to window width automatically). | `320` |
 | Hide videos older than | Any, Hour, Day, Week, Month (30 days), Year (365 days), or Custom with a number of days. The same setting as the row above search results, where one click applies it with no Save. Applies on both search results and the homepage. Past streams and premieres ("Streamed 4y ago") count too. Only streams live now and undated items (e.g. upcoming videos, homepage shorts-shelf cards) are always shown. | Any (off) |
+| Longer than, Shorter than (min) | Hides videos that are not longer, or not shorter, than this many minutes. `4.5` works. Search results and the home page. Videos with no length on the card stay. | Empty (off) |
+| At least this many views | Hides videos with fewer views. Search results and the home page. Videos with no view count on the card stay. | Empty (off) |
 | Order | YouTube's order, or Newest first: sorts the search results loaded so far by YouTube's rounded ages. Search results only; the home page keeps its order. | YouTube's order |
 | Hide Shorts | Removes Shorts shelves and single Shorts from search results. | Off |
 | Hide suggestion shelves | Removes rows such as "People also watched" from search results. | Off |
@@ -133,6 +144,10 @@ no tab reload needed.
   The page's `lang` attribute picks which language's words to read, and a
   language or text that isn't listed is left alone. The words, and where each
   was seen: [docs/ages-by-language.md](docs/ages-by-language.md).
+- **Length and views.** `lengthOf` reads the time badge on the thumbnail and
+  `viewsOf` the view count next to the age; comments there say where each was
+  seen. A bare number counts as views only right before the age, so a channel
+  called "1975" isn't misread. Something unreadable is never hidden.
 - **Newest first.** `content.js` sets each dated video's CSS `order` to its
   age in minutes, and `grid.css` puts undated items after them and the "load
   more" row last. YouTube's elements are never moved, so turning it off gives
@@ -145,8 +160,8 @@ no tab reload needed.
   language. Items they hide aren't counted in the age row's "N hidden".
 - **Age row.** `content.js` puts one row element just above the results
   list and moves it back into place after in-app navigation, so there is
-  never a second one. The count covers results hidden for their age, not
-  videos hidden with the **Hide** button. **Show** lasts for the current
+  never a second one. The count covers results hidden for their age, length
+  or views, each once, not videos hidden with the **Hide** button. **Show** lasts for the current
   search or until the limit changes.
 
 Settings are stored via `chrome.storage.sync` and applied by a content
@@ -308,6 +323,9 @@ mistaken for an oversight later.
   Checked on one live signed-out search (2026-12-24) as well as the fixtures.
   Ages are read in seven more languages. Checked on one live signed-out
   search in Spanish (2026-12-24); the others are covered by the tests.
+  Filters by length and views. The readers were checked on the cards of one live
+  signed-out search (2026-12-24), which had no `yt-lockup-view-model` videos;
+  those and the home page are covered by the tests only.
 
 ## Trademark
 

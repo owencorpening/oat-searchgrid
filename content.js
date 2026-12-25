@@ -1,6 +1,10 @@
 // maxAgeDays: 0 = filter off. A fraction is allowed: the Hour preset is 1/24.
 // order: 'youtube' or 'newest'.
-const DEFAULTS = { cardWidth: 320, maxAgeDays: 0, order: 'youtube', hideShorts: false, hideShelves: false };
+// shorterThan and longerThan are minutes, minViews is a number of views: 0 = off.
+const DEFAULTS = {
+  cardWidth: 320, maxAgeDays: 0, order: 'youtube', hideShorts: false, hideShelves: false,
+  shorterThan: 0, longerThan: 0, minViews: 0,
+};
 
 // The age row's choices, in minutes. popup.html lists the same ones.
 const AGE_PRESETS = [
@@ -157,6 +161,106 @@ function ageInOtherLanguage(text, language) {
   return unit === -1 ? null : parseInt(m[1], 10) * UNIT_MINUTES[unit];
 }
 
+// A video's length in seconds from the badge on its thumbnail: "11:03" or
+// "1:35:33". Null for any other badge ("LIVE", "SHORTS", "22 videos", "4K").
+function lengthInSeconds(text) {
+  const m = text.trim().match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/);
+  return m ? Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null;
+}
+
+// Where the badge is:
+// - ytd-video-renderer: ytd-thumbnail-overlay-time-status-renderer holds a
+//   badge-shape with the time as its text. Seen on a live signed-out search,
+//   2026-12-24, on all 26 videos that weren't live. It is there before the card
+//   is scrolled to, and stays (not displayed) while a preview plays.
+// - yt-lockup-view-model: not in that search. yt-dlp, which reads the same page
+//   data, takes the length from the text of a "thumbnailBadgeViewModel" on the
+//   thumbnail (its youtube/_tab.py, read 2026-12-24). So the badge is looked for
+//   under both names; if neither is there the video is left alone.
+function lengthOf(renderer) {
+  for (const badge of renderer.querySelectorAll('badge-shape, yt-thumbnail-badge-view-model')) {
+    const seconds = lengthInSeconds(badge.textContent);
+    if (seconds !== null) return seconds;
+  }
+  return null;
+}
+
+// How a view count is written, by page language. English "28K", "3.6M" and
+// "223" were seen on a live signed-out search (2026-12-24), and "2.3K views" on
+// Shorts there. The other languages were not seen on YouTube: their units are
+// the short number forms of CLDR 48.0.0 (all regions of a language together),
+// and the words for "views" are only needed where YouTube writes them out.
+const VIEW_LANGUAGES = {
+  en: { units: { k: 1e3, m: 1e6, b: 1e9, bn: 1e9, l: 1e5, lakh: 1e5, cr: 1e7, crore: 1e7 }, words: 'views?' },
+  es: { units: { k: 1e3, mil: 1e3, m: 1e6 }, words: 'visualizaciones|visualización|vistas?' },
+  pt: { units: { mil: 1e3, m: 1e6, mi: 1e6, bi: 1e9, mm: 1e9 }, words: 'visualizações|visualização' },
+  fr: { units: { k: 1e3, m: 1e6, md: 1e9, g: 1e9 }, words: 'vues?' },
+  de: { units: { 'mio.': 1e6, 'mrd.': 1e9 }, words: 'aufrufe?' },
+  hi: { units: { 'हज़ार': 1e3, 'लाख': 1e5, 'क॰': 1e7, 'अ॰': 1e9 }, words: 'बार देखा गया' },
+  ja: { units: { '万': 1e4, '億': 1e8 }, words: '回視聴' },
+  id: { units: { rb: 1e3, jt: 1e6, m: 1e9 }, words: 'x ditonton' },
+};
+
+// Reads "1.2K", "3M", "1,234", "1 view" or "No views". Returns null if the text
+// isn't a view count ("913 watching"), else {count, named}: named is false for a
+// bare number, which could be something else, such as a channel's name.
+function viewsInText(text, language = pageLanguage()) {
+  if (!Object.hasOwn(VIEW_LANGUAGES, language)) return null;
+  const { units, words } = VIEW_LANGUAGES[language];
+  const whole = text.normalize('NFC').trim().toLowerCase();
+  if (language === 'en' && whole === 'no views') return { count: 0, named: true };
+  const bare = whole.replace(new RegExp(`\\s*(?:de\\s+)?(?:${words.normalize('NFC')})$`), '');
+  const m = bare.match(/^(\d[\d.,\s]*?)\s*([^\d.,\s]\S*)?$/);
+  if (!m) return null;
+  const unitName = Object.keys(units).find((u) => u.normalize('NFC') === m[2]);
+  if (m[2] && !unitName) return null;
+  // The decimal sign differs by region (1,2 M in Spain, 1.2 M in Mexico), so go
+  // by the digits: three after the last sign means thousands, else a fraction.
+  const digits = m[1].replace(/\s/g, '');
+  let n;
+  if (/^\d{1,3}(?:[.,]\d{2,3})*[.,]\d{3}$/.test(digits)) n = Number(digits.replace(/[.,]/g, ''));
+  else if (/^\d+$/.test(digits) || (unitName && /^\d+[.,]\d{1,2}$/.test(digits))) n = Number(digits.replace(',', '.'));
+  else return null;
+  return { count: Math.round(n * (unitName ? units[unitName] : 1)), named: bare !== whole };
+}
+
+const METADATA = 'span.inline-metadata-item, span.ytContentMetadataViewModelMetadataText';
+
+// A card's view count, or null if it shows none that can be read. A bare number
+// counts only right before the age, in the same row, which is where YouTube puts
+// it. yt-dlp reads the newer cards' page data the same way (2026-12-24).
+function viewsOf(renderer) {
+  const spans = [...renderer.querySelectorAll(METADATA)];
+  const row = (span) => span.closest('[class*="MetadataRow"]');
+  for (const [i, span] of spans.entries()) {
+    const views = viewsInText(span.textContent);
+    if (views === null) continue;
+    const next = spans[i + 1];
+    if (views.named || (next && row(next) === row(span) && ageInMinutes(next.textContent) !== null)) return views.count;
+  }
+  return null;
+}
+
+const limitOf = (value) => (value > 0 ? value : 0);
+
+// Length and views. A video whose length or views can't be read passes.
+function isFilteredOut(renderer) {
+  const shorter = limitOf(settings.shorterThan) * 60;
+  const longer = limitOf(settings.longerThan) * 60;
+  if (shorter || longer) {
+    const seconds = lengthOf(renderer);
+    if (seconds !== null && ((shorter && seconds >= shorter) || (longer && seconds <= longer))) return true;
+  }
+  const least = limitOf(settings.minViews);
+  if (!least) return false;
+  const views = viewsOf(renderer);
+  return views !== null && views < least;
+}
+
+function filtersByLengthOrViews() {
+  return [settings.shorterThan, settings.longerThan, settings.minViews].some((v) => limitOf(v) > 0);
+}
+
 // The saved setting in whole minutes. 0 means the filter is off, which is
 // also how a negative or unreadable value is treated.
 function limitInMinutes(maxAgeDays) {
@@ -178,11 +282,13 @@ function isTooOld(ageMinutes, limitMinutes) {
 // the homepage carry a view count but no relative-time span at all; those
 // fall through the existing "no parsable date, leave it alone" path below,
 // same as streams that are live now and upcoming videos.
-// Returns how many results on the search page are older than the limit, whether
-// they are hidden now or shown again with the row's Show button.
-function applyAgeFilter() {
+// The length and views filters hide cards here too, on both pages: the home
+// page's cards show the same badge and metadata as the search page's newer ones.
+// Returns how many results on the search page are older than the limit or fail
+// one of those, whether hidden now or shown again with the row's Show button.
+function applyFilters() {
   const limit = limitInMinutes(settings.maxAgeDays);
-  const oldCells = new Set();
+  const outCells = new Set();
   const ages = new Map(); // grid cell -> age, for applyOrder
   const removed = applyKinds();
   document.querySelectorAll('ytd-video-renderer, ytd-rich-item-renderer, ytd-search yt-lockup-view-model').forEach((renderer) => {
@@ -193,27 +299,25 @@ function applyAgeFilter() {
       cell.style.display = 'none';
       return;
     }
-    const spans = renderer.querySelectorAll(
-      'span.inline-metadata-item, span.ytContentMetadataViewModelMetadataText'
-    );
     let age = null;
-    spans.forEach((span) => {
+    renderer.querySelectorAll(METADATA).forEach((span) => {
       const a = ageInMinutes(span.textContent);
       if (a !== null) age = a;
     });
-    if (age !== null && !cell.matches(NOT_ONE_VIDEO)) ages.set(cell, age);
+    const oneVideo = !cell.matches(NOT_ONE_VIDEO);
+    if (age !== null && oneVideo) ages.set(cell, age);
     // No parsable date: the age filter can't judge it, so show it. This also
     // brings back a card that was hidden by the Hide button and then unhidden.
-    const tooOld = isTooOld(age, limit);
+    const out = isTooOld(age, limit) || (oneVideo && isFilteredOut(renderer));
     const onSearch = renderer.closest('ytd-search') !== null;
     if (onSearch) {
-      if (tooOld && !removed.has(cell)) oldCells.add(cell);
-      else oldCells.delete(cell);
+      if (out && !removed.has(cell)) outCells.add(cell);
+      else outCells.delete(cell);
     }
-    cell.style.display = tooOld && !(onSearch && showOld) ? 'none' : '';
+    cell.style.display = out && !(onSearch && showHidden) ? 'none' : '';
   });
   applyOrder(ages);
-  return oldCells.size;
+  return outCells.size;
 }
 
 // Hide Shorts, and Hide suggestion shelves. The classes turn on the rules in
@@ -253,11 +357,11 @@ function applyOrder(ages) {
 // Show/Hide button. It works on the results YouTube has loaded and never asks
 // for more. There is one row element, moved into place when needed, so in-app
 // navigation can't leave a second one behind.
-let showOld = false; // Show was pressed for the current search
+let showHidden = false; // Show was pressed for the current search
 let ageRow = null;
 
 function setAge(minutes) {
-  showOld = false;
+  showHidden = false;
   settings.maxAgeDays = minutes / 1440;
   chrome.storage.sync.set({ maxAgeDays: settings.maxAgeDays });
   applyAll();
@@ -268,7 +372,8 @@ function buildAgeRow() {
   row.className = 'yt-grid-ages';
   row.setAttribute('role', 'group');
   row.setAttribute('aria-label', 'Hide videos older than');
-  row.title = 'Search Grid: hides older videos from the results YouTube has loaded. It doesn\'t fetch extra ones.';
+  row.title = 'Search Grid: hides older videos from the results YouTube has loaded. It doesn\'t fetch extra ones. ' +
+    'The count includes videos hidden by the length and views settings in the popup.';
   AGE_PRESETS.forEach(({ label, minutes }) => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -287,7 +392,7 @@ function buildAgeRow() {
   toggle.type = 'button';
   toggle.className = 'yt-grid-age-toggle';
   toggle.addEventListener('click', () => {
-    showOld = !showOld;
+    showHidden = !showHidden;
     applyAll();
   });
   row.append(custom, count, toggle);
@@ -300,7 +405,7 @@ function setText(el, text) {
   if (el.textContent !== text) el.textContent = text;
 }
 
-function updateAgeRow(oldCount) {
+function updateAgeRow(outCount) {
   const results = document.querySelector('ytd-search ytd-section-list-renderer') ||
     document.querySelector(SEARCH_GRID);
   if (!results) return;
@@ -319,12 +424,16 @@ function updateAgeRow(oldCount) {
   const days = settings.maxAgeDays;
   setText(custom, isPreset ? '' : `Custom: ${days} ${days === 1 ? 'day' : 'days'}`);
 
+  // "older" only while age is the one thing that hides videos.
+  const others = filtersByLengthOrViews();
+  const off = limit === 0 && !others;
   setText(ageRow.querySelector('.yt-grid-age-count'),
-    limit === 0 ? '' : showOld ? `${oldCount} older shown` : `${oldCount} hidden`);
+    off ? '' : showHidden ? `${outCount} ${others ? 'filtered' : 'older'} shown` : `${outCount} hidden`);
   const toggle = ageRow.querySelector('.yt-grid-age-toggle');
-  toggle.hidden = limit === 0 || oldCount === 0;
-  setText(toggle, showOld ? 'Hide' : 'Show');
-  toggle.setAttribute('aria-label', showOld ? 'Hide older videos' : 'Show hidden videos');
+  toggle.hidden = off || outCount === 0;
+  setText(toggle, showHidden ? 'Hide' : 'Show');
+  toggle.setAttribute('aria-label',
+    !showHidden ? 'Show hidden videos' : others ? 'Hide filtered videos' : 'Hide older videos');
 }
 
 // The element to hide is the grid's own child (the cell), not necessarily the
@@ -371,7 +480,7 @@ function collapseEmptyItems() {
 
 function applyAll() {
   applyCardWidth(settings.cardWidth);
-  updateAgeRow(applyAgeFilter());
+  updateAgeRow(applyFilters());
   collapseEmptyItems();
 }
 
@@ -382,7 +491,7 @@ function scheduleApply() {
   pending = true;
   requestAnimationFrame(() => {
     pending = false;
-    updateAgeRow(applyAgeFilter());
+    updateAgeRow(applyFilters());
     collapseEmptyItems();
   });
 }
@@ -412,12 +521,17 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changes.hideShelves) settings.hideShelves = changes.hideShelves.newValue;
   if (changes.maxAgeDays && changes.maxAgeDays.newValue !== settings.maxAgeDays) {
     settings.maxAgeDays = changes.maxAgeDays.newValue;
-    showOld = false;
+    showHidden = false;
+  }
+  for (const key of ['shorterThan', 'longerThan', 'minViews']) {
+    if (!changes[key] || changes[key].newValue === settings[key]) continue;
+    settings[key] = changes[key].newValue;
+    showHidden = false;
   }
   applyAll();
 });
 
-// Re-apply the age filter and the order as more results load in (infinite scroll)
+// Re-apply the filters and the order as more results load in (infinite scroll)
 const observer = new MutationObserver(scheduleApply);
 observer.observe(document.body, { childList: true, subtree: true });
 
@@ -428,12 +542,12 @@ observer.observe(document.body, { childList: true, subtree: true });
 // the very first full page load and never again until a manual reload —
 // even though the extension is working correctly. YouTube fires this event
 // on `document` after every internal route change finishes.
-// Show applies to one search, so a new search starts with old videos hidden.
+// Show applies to one search, so a new search starts with them hidden.
 let lastSearch = location.search;
 document.addEventListener('yt-navigate-finish', () => {
   if (location.search !== lastSearch) {
     lastSearch = location.search;
-    showOld = false;
+    showHidden = false;
   }
   applyAll();
 });

@@ -10,8 +10,10 @@
   label.check { display: flex; align-items: center; gap: 6px; }
   label.check input { width: auto; margin: 0; }
   button { margin-top: 14px; width: 100%; padding: 6px; cursor: pointer; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .hint { font-size: 11px; color: #666; margin-top: 2px; }
   #status { font-size: 11px; color: #2a7a2a; height: 14px; margin-top: 6px; }
+  #status.problem { color: #b3261e; height: auto; }
   .support { font-size: 11px; margin: 12px 0 0; text-align: center; }
   .support a { color: #666; }
 </style>
@@ -41,6 +43,19 @@
     </label>
   </div>
   <div class="hint">Filters the results YouTube has loaded. Also in the row above search results.</div>
+
+  <div class="pair">
+    <label>Longer than (min)
+      <input type="number" id="longerThan" min="0" step="any" placeholder="Any">
+    </label>
+    <label>Shorter than (min)
+      <input type="number" id="shorterThan" min="0" step="any" placeholder="Any">
+    </label>
+  </div>
+  <label>At least this many views
+    <input type="number" id="minViews" min="0" step="1" placeholder="Any">
+  </label>
+  <div class="hint">Hides the rest, in search results and on the home page. Empty = off. Videos that show no length or views stay.</div>
 
   <label>Order
     <select id="order">
