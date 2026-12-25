@@ -1,9 +1,10 @@
-// maxAgeDays: 0 = filter off. A fraction is allowed: the Hour preset is 1/24.
+// maxAgeDays hides older videos, minAgeDays newer ones: 0 = off. A fraction is
+// allowed: the Hour preset is 1/24.
 // order: 'youtube' or 'newest'.
 // shorterThan and longerThan are minutes, minViews is a number of views: 0 = off.
 const DEFAULTS = {
   cardWidth: 320, maxAgeDays: 0, order: 'youtube', hideShorts: false, hideShelves: false,
-  shorterThan: 0, longerThan: 0, minViews: 0,
+  shorterThan: 0, longerThan: 0, minViews: 0, minAgeDays: 0, hideStreams: false,
 };
 
 // The age row's choices, in minutes. popup.html lists the same ones.
@@ -292,6 +293,24 @@ const AGE_LANGUAGES = {
   },
 };
 
+// How a finished stream's age differs from a plain one, by page language: the
+// same words the shapes above allow. A premiere ("Premiered 2y ago") isn't a
+// stream, and neither is one that is live now or upcoming: those have no age.
+const STREAM_WORDS = {
+  en: /^streamed\s/i,
+  es: /^(?:emitido|transmitido)\s/i,
+  pt: /^transmitido\s/i,
+  fr: /^diffusée?\s/i,
+  de: /\sgestreamt$/i,
+  hi: /\sस्ट्रीम\s+किया\s+गया$/,
+  ja: /配信済み$/,
+  id: /^streaming\s/i,
+};
+
+function isPastStream(text, language = pageLanguage()) {
+  return ageInMinutes(text, language) !== null && STREAM_WORDS[language].test(text.normalize('NFC').trim());
+}
+
 function ageInOtherLanguage(text, language) {
   if (!Object.hasOwn(AGE_LANGUAGES, language)) return null;
   const { shape, units } = AGE_LANGUAGES[language];
@@ -397,8 +416,10 @@ function isFilteredOut(renderer) {
   return views !== null && views < least;
 }
 
-function filtersByLengthOrViews() {
-  return [settings.shorterThan, settings.longerThan, settings.minViews].some((v) => limitOf(v) > 0);
+// Whether anything besides the "older than" limit hides videos.
+function hasOtherFilters() {
+  return settings.hideStreams === true ||
+    [settings.shorterThan, settings.longerThan, settings.minViews, settings.minAgeDays].some((v) => limitOf(v) > 0);
 }
 
 // The saved setting in whole minutes. 0 means the filter is off, which is
@@ -409,6 +430,11 @@ function limitInMinutes(maxAgeDays) {
 
 function isTooOld(ageMinutes, limitMinutes) {
   return ageMinutes !== null && limitMinutes > 0 && ageMinutes > limitMinutes;
+}
+
+// "Newer than" keeps a video that is exactly at the limit, as "older than" does.
+function isTooNew(ageMinutes, limitMinutes) {
+  return ageMinutes !== null && ageMinutes < limitMinutes;
 }
 
 // Search results may also come as yt-lockup-view-model (the newer
@@ -422,12 +448,13 @@ function isTooOld(ageMinutes, limitMinutes) {
 // the homepage carry a view count but no relative-time span at all; those
 // fall through the existing "no parsable date, leave it alone" path below,
 // same as streams that are live now and upcoming videos.
-// The length and views filters hide cards here too, on both pages: the home
+// The newer than, past streams, length and views filters hide cards here too, on both pages: the home
 // page's cards show the same badge and metadata as the search page's newer ones.
 // Returns how many results on the search page are older than the limit or fail
 // one of those, whether hidden now or shown again with the row's Show button.
 function applyFilters() {
   const limit = limitInMinutes(settings.maxAgeDays);
+  const newest = limitInMinutes(settings.minAgeDays);
   const outCells = new Set();
   const ages = new Map(); // grid cell -> age, for applyOrder
   const removed = applyKinds();
@@ -444,15 +471,17 @@ function applyFilters() {
       return;
     }
     let age = null;
+    let stream = false;
     renderer.querySelectorAll(METADATA).forEach((span) => {
       const a = ageInMinutes(span.textContent);
       if (a !== null) age = a;
+      if (settings.hideStreams === true && isPastStream(span.textContent)) stream = true;
     });
     const oneVideo = !cell.matches(NOT_ONE_VIDEO);
     if (age !== null && oneVideo) ages.set(cell, age);
     // No parsable date: the age filter can't judge it, so show it. This also
     // brings back a card that was hidden by the Hide button and then unhidden.
-    const out = isTooOld(age, limit) || (oneVideo && isFilteredOut(renderer));
+    const out = isTooOld(age, limit) || (oneVideo && (isTooNew(age, newest) || stream || isFilteredOut(renderer)));
     const onSearch = renderer.closest('ytd-search') !== null;
     if (onSearch) {
       if (out && !removed.has(cell) && !gone.has(cell) && !gone.has(renderer)) outCells.add(cell);
@@ -504,11 +533,31 @@ function applyOrder(ages) {
 let showHidden = false; // Show was pressed for the current search
 let ageRow = null;
 
+// Said in the row when a preset turned "newer than" off, until the next change.
+let ageNote = '';
+
+// A preset below the "newer than" limit would leave nothing to show, so that
+// limit goes, and the row says so. Any other preset leaves it alone.
 function setAge(minutes) {
   showHidden = false;
+  ageNote = '';
   settings.maxAgeDays = minutes / 1440;
-  chrome.storage.sync.set({ maxAgeDays: settings.maxAgeDays });
+  const change = { maxAgeDays: settings.maxAgeDays };
+  const newest = limitInMinutes(settings.minAgeDays);
+  if (minutes && newest > minutes) {
+    ageNote = `Turned off: hide newer than ${ageWords(newest)}`;
+    settings.minAgeDays = change.minAgeDays = 0;
+  }
+  chrome.storage.sync.set(change);
   applyAll();
+}
+
+// "1 week" for a preset, else a number of days.
+function ageWords(minutes) {
+  const preset = AGE_PRESETS.find((p) => p.minutes > 0 && p.minutes === minutes);
+  if (preset) return '1 ' + preset.label.toLowerCase();
+  const days = minutes / 1440;
+  return `${days} ${days === 1 ? 'day' : 'days'}`;
 }
 
 function buildAgeRow() {
@@ -517,7 +566,7 @@ function buildAgeRow() {
   row.setAttribute('role', 'group');
   row.setAttribute('aria-label', 'Hide videos older than');
   row.title = 'Search Grid: hides older videos from the results YouTube has loaded. It doesn\'t fetch extra ones. ' +
-    'The count includes videos hidden by the length and views settings in the popup.';
+    'The count includes videos hidden by the popup\'s newer than, past streams, length and views settings.';
   AGE_PRESETS.forEach(({ label, minutes }) => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -539,7 +588,10 @@ function buildAgeRow() {
     showHidden = !showHidden;
     applyAll();
   });
-  row.append(custom, count, toggle);
+  const note = document.createElement('span');
+  note.className = 'yt-grid-age-note';
+  note.setAttribute('role', 'status');
+  row.append(custom, count, toggle, note);
   return row;
 }
 
@@ -547,6 +599,12 @@ function buildAgeRow() {
 // change made here, so an unconditional write would loop.
 function setText(el, text) {
   if (el.textContent !== text) el.textContent = text;
+}
+
+// The ages that are left, when there is a "newer than" limit.
+function rangeWords(newest, oldest) {
+  if (!oldest) return `${ageWords(newest)} old or more`;
+  return newest === oldest ? `${ageWords(newest)} old` : `${ageWords(newest)} to ${ageWords(oldest)} old`;
 }
 
 function updateAgeRow(outCount) {
@@ -564,12 +622,17 @@ function updateAgeRow(outCount) {
     btn.setAttribute('aria-pressed', String(on));
   });
   const custom = ageRow.querySelector('.yt-grid-age-custom');
-  custom.hidden = isPreset;
   const days = settings.maxAgeDays;
-  setText(custom, isPreset ? '' : `Custom: ${days} ${days === 1 ? 'day' : 'days'}`);
+  const newest = limitInMinutes(settings.minAgeDays);
+  custom.hidden = isPreset && !newest;
+  setText(custom, newest ? rangeWords(newest, limit)
+    : isPreset ? '' : `Custom: ${days} ${days === 1 ? 'day' : 'days'}`);
+  const note = ageRow.querySelector('.yt-grid-age-note');
+  note.hidden = ageNote === '';
+  setText(note, ageNote);
 
-  // "older" only while age is the one thing that hides videos.
-  const others = filtersByLengthOrViews();
+  // "older" only while the "older than" limit is the one thing that hides videos.
+  const others = hasOtherFilters();
   const off = limit === 0 && !others;
   setText(ageRow.querySelector('.yt-grid-age-count'),
     off ? '' : showHidden ? `${outCount} ${others ? 'filtered' : 'older'} shown` : `${outCount} hidden`);
@@ -666,11 +729,13 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changes.maxAgeDays && changes.maxAgeDays.newValue !== settings.maxAgeDays) {
     settings.maxAgeDays = changes.maxAgeDays.newValue;
     showHidden = false;
+    ageNote = '';
   }
-  for (const key of ['shorterThan', 'longerThan', 'minViews']) {
+  for (const key of ['shorterThan', 'longerThan', 'minViews', 'minAgeDays', 'hideStreams']) {
     if (!changes[key] || changes[key].newValue === settings[key]) continue;
     settings[key] = changes[key].newValue;
     showHidden = false;
+    ageNote = '';
   }
   applyAll();
 });
@@ -692,6 +757,7 @@ document.addEventListener('yt-navigate-finish', () => {
   if (location.search !== lastSearch) {
     lastSearch = location.search;
     showHidden = false;
+    ageNote = '';
   }
   applyAll();
 });
