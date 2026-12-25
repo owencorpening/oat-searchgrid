@@ -2,6 +2,7 @@
 const DEFAULTS = {
   cardWidth: 320, maxAgeDays: 0, order: 'youtube', hideShorts: false, hideShelves: false,
   shorterThan: 0, longerThan: 0, minViews: 0, minAgeDays: 0, hideStreams: false,
+  hideWatched: false, watchedPercent: 90,
 };
 const LIMITS = ['shorterThan', 'longerThan', 'minViews'];
 
@@ -46,6 +47,13 @@ function someAgeBetween(from, to) {
 
 // An empty box, a minus or anything unreadable is off.
 const limitIn = (id) => Math.max(0, parseFloat(document.getElementById(id).value) || 0);
+
+// The percentage shows only while its checkbox is on. Out of range is brought
+// into it, and anything unreadable is the default.
+const watchedBox = document.getElementById('hideWatched');
+const showWatchedLimit = () => { document.getElementById('watchedLimit').hidden = !watchedBox.checked; };
+watchedBox.addEventListener('change', showWatchedLimit);
+const percentOf = (value) => Math.min(100, Math.max(0, parseInt(value, 10) || 0)) || DEFAULTS.watchedPercent;
 
 // "Saved" goes away by itself; a problem stays until the next Save.
 let statusTimer;
@@ -96,6 +104,9 @@ document.addEventListener('DOMContentLoaded', () => {
     oldest.show(s.maxAgeDays);
     newest.show(s.minAgeDays);
     document.getElementById('hideStreams').checked = s.hideStreams === true;
+    watchedBox.checked = s.hideWatched === true;
+    document.getElementById('watchedPercent').value = percentOf(s.watchedPercent);
+    showWatchedLimit();
     document.getElementById('order').value = ['newest', 'views'].includes(s.order) ? s.order : 'youtube';
     document.getElementById('hideShorts').checked = s.hideShorts === true;
     document.getElementById('hideShelves').checked = s.hideShelves === true;
@@ -116,6 +127,8 @@ document.getElementById('save').addEventListener('click', () => {
   const maxAgeDays = oldest.chosen();
   const minAgeDays = newest.chosen();
   const hideStreams = document.getElementById('hideStreams').checked;
+  const hideWatched = watchedBox.checked;
+  const watchedPercent = percentOf(document.getElementById('watchedPercent').value);
   const order = document.getElementById('order').value;
   const hideShorts = document.getElementById('hideShorts').checked;
   const hideShelves = document.getElementById('hideShelves').checked;
@@ -130,7 +143,8 @@ document.getElementById('save').addEventListener('click', () => {
     showStatus('Not saved: no video is longer than ' + longerThan + ' and shorter than ' + shorterThan + ' minutes.', true);
     return;
   }
-  chrome.storage.sync.set({ cardWidth, maxAgeDays, order, hideShorts, hideShelves, shorterThan, longerThan, minViews, minAgeDays, hideStreams }, () => {
+  chrome.storage.sync.set({ cardWidth, maxAgeDays, order, hideShorts, hideShelves, shorterThan, longerThan, minViews, minAgeDays, hideStreams, hideWatched, watchedPercent }, () => {
+    document.getElementById('watchedPercent').value = watchedPercent;
     oldest.show(maxAgeDays);
     newest.show(minAgeDays);
     showStatus('Saved');
