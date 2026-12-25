@@ -48,11 +48,15 @@ videos you hid, in your browser.
 **Limits:** the recency filter works on the results YouTube has loaded. It
 doesn't fetch extra ones, so a short limit such as Hour can leave few or
 no videos until you scroll or change YouTube's own filters. It reads
-YouTube's English date text ("3d ago", "2 weeks ago"), so it only works
-with YouTube set to English. Ages come from YouTube's rounded text, such
+YouTube's date text ("3d ago", "hace 2 semanas"), so the age limit and Newest
+first only work with YouTube in one of these languages: English, Spanish,
+Portuguese, French, German, Hindi, Japanese or Indonesian. In any other
+language they leave every video alone. Search Grid's own buttons and popup
+are in English. Ages come from YouTube's rounded text, such
 as "5y ago" or "3 weeks ago", so the filter is approximate: "1 hour ago"
 can be almost two hours, and Month counts as 30 days. Past live streams
-and premieres ("Streamed 4y ago") are filtered like any other video. Only
+and premieres ("Streamed 4y ago") are filtered like any other video; outside
+English that covers streams, but not a premiere YouTube labels as one. Only
 streams that are live now and items with no date, such as upcoming videos
 and Shorts shelves, are always shown.
 
@@ -126,6 +130,9 @@ no tab reload needed.
   scroll, on both pages. Ages are compared in minutes. The setting is
   stored in days as `maxAgeDays`, where `0` means off and the Hour preset
   is 1/24, so settings saved by earlier versions still work.
+  The page's `lang` attribute picks which language's words to read, and a
+  language or text that isn't listed is left alone. The words, and where each
+  was seen: [docs/ages-by-language.md](docs/ages-by-language.md).
 - **Newest first.** `content.js` sets each dated video's CSS `order` to its
   age in minutes, and `grid.css` puts undated items after them and the "load
   more" row last. YouTube's elements are never moved, so turning it off gives
@@ -299,6 +306,8 @@ mistaken for an oversight later.
   `ytd-reel-shelf-renderer` weren't seen live, only in the fixtures.
   An Order setting, Newest first, sorts the loaded search results by age.
   Checked on one live signed-out search (2026-12-24) as well as the fixtures.
+  Ages are read in seven more languages. Checked on one live signed-out
+  search in Spanish (2026-12-24); the others are covered by the tests.
 
 ## Trademark
 

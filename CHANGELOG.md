@@ -9,6 +9,7 @@ What changed for people who use Search Grid. New entries go under "Unreleased";
 - A row above the search results hides videos older than an hour, day, week, month or year with one click. It says how many are hidden and can show them again. The popup has the same choices, plus any number of days. (#43)
 - Newest first: an Order setting sorts the search results loaded so far by the age YouTube shows. Off by default. (#46)
 - Hide Shorts, and hide suggestion rows such as "People also watched", in search results. Two settings, both off by default. (#47)
+- The age limit and Newest first now also work with YouTube in Spanish, Portuguese, French, German, Hindi, Japanese and Indonesian. Search Grid's own text stays in English.
 - Fixed: past live streams and premieres ("Streamed 4y ago") are now hidden by age like any other video. (#41)
 
 ## 1.3.1
