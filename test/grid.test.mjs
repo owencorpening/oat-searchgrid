@@ -353,7 +353,8 @@ async function checkAgeRow(browser) {
   }
   page = await popup({ maxAgeDays: 45, cardWidth: 260 });
   await page.click('#save');
-  check('popup: Save keeps a custom age', await page.evaluate(() => window.saved), { maxAgeDays: 45, cardWidth: 260, order: 'youtube', hideShorts: false, hideShelves: false });
+  check('popup: Save keeps a custom age', await page.evaluate(() => window.saved), { maxAgeDays: 45, cardWidth: 260, order: 'youtube', hideShorts: false, hideShelves: false,
+    shorterThan: 0, longerThan: 0, minViews: 0 });
   await page.selectOption('#order', { label: 'Newest first' });
   await page.click('#save');
   check('popup: Newest first', await page.evaluate(() => window.saved.order), 'newest');
@@ -370,6 +371,22 @@ async function checkAgeRow(browser) {
   await page.selectOption('#agePreset', { label: 'Hour' });
   await page.click('#save');
   check('popup: Hour', await page.evaluate(() => Math.round(window.saved.maxAgeDays * 1440)), 60);
+  await page.fill('#shorterThan', '20');
+  await page.fill('#longerThan', '4.5');
+  await page.fill('#minViews', '1000');
+  await page.click('#save');
+  const limits = (p) => p.evaluate(() => [window.saved.shorterThan, window.saved.longerThan, window.saved.minViews]);
+  check('popup: length and views', await limits(page), [20, 4.5, 1000]);
+  await page.fill('#longerThan', '20');
+  await page.click('#save');
+  await page.waitForTimeout(2100); // an earlier "Saved" must not clear it
+  check('popup: lengths that rule each other out are not saved', [await limits(page),
+    await page.locator('#status').textContent()], [[20, 4.5, 1000], 'Not saved: no video is longer than 20 and shorter than 20 minutes.']);
+  for (const id of ['#shorterThan', '#longerThan', '#minViews']) await page.fill(id, '');
+  await page.click('#save');
+  check('popup: empty is off', await limits(page), [0, 0, 0]);
+  check('popup shows saved limits', await (await popup({ minViews: 500, longerThan: 10 })).evaluate(() =>
+    ['shorterThan', 'longerThan', 'minViews'].map((id) => document.getElementById(id).value)), ['', '10', '500']);
   check('popup and row offer the same ages', await page.evaluate(() =>
     [...document.querySelectorAll('#agePreset option')].map((o) => o.value).filter((v) => v !== 'custom').map(Number)),
   await (await open({})).evaluate(() => AGE_PRESETS.map((p) => p.minutes)));
@@ -759,6 +776,151 @@ async function checkKinds(browser) {
   return results;
 }
 
+// Length and views filters (content.js), on both layout fixtures and the home
+// page. The badge markup in the first card kind is YouTube's own (live
+// signed-out search, 2026-12-24); the lockup's follows yt-dlp's reading of the
+// page data, since no lockup video turned up in that search.
+const LENGTH_CASES = [['11:03', 663], ['0:13', 13], ['1:35:33', 5733], ['100:00:01', 360001], [' 4:10\n', 250],
+  ...['LIVE', 'SHORTS', 'New', '4K', 'CC', '', '22 videos', 'Upcoming', '3', '16:9 test', 'at 4:10'].map((t) => [t, null])];
+const VIEW_CASES = { // [text, count, or null when unreadable]
+  en: [['1.2K', 1200], ['3M', 3e6], ['1.1B', 1.1e9], ['223', 223], ['1,234', 1234], ['1,234,567 views', 1234567], ['28K views', 28000],
+    ['No views', 0], ['1 view', 1], ['1.5L views', 150000], ['12,34,567 views', 1234567], ['2Cr', 2e7],
+    ...['913 watching', '12 waiting', '3d ago', '10h ago', 'Streamed 4y ago', 'NASA', '3 Doors Down', '1.2', '', 'views', 'LIVE', '4K video'].map((t) => [t, null])],
+  es: [['1,2 M', 1.2e6], ['1.2 M', 1.2e6], ['45 mil', 45000], ['1.234', 1234], ['1,2 M de visualizaciones', 1.2e6], ['3 vistas', 3], ['1234 M', 1.234e9], ['12 usuarios', null]],
+  pt: [['1,2 mi', 1.2e6], ['45 mil visualizações', 45000], ['2 bi', 2e9], ['1,5 mi de visualizações', 1.5e6]],
+  fr: [['1,2 k', 1200], ['1,2\u00a0M de vues', 1.2e6], ['12\u202f345 vues', 12345], ['2 Md', 2e9]],
+  de: [['1,2 Mio.', 1.2e6], ['12.345 Aufrufe', 12345], ['1,2 Mio. Aufrufe', 1.2e6], ['3 Mrd.', 3e9]],
+  hi: [['1.2 लाख', 120000], ['45 हज़ार', 45000], ['2 क॰', 2e7]],
+  ja: [['1.2万', 12000], ['1.2万回視聴', 12000], ['3億 回視聴', 3e8], ['123', 123]],
+  id: [['1,2 jt', 1.2e6], ['45 rb x ditonton', 45000], ['2 M', 2e9]],
+  ko: [['1.2만', null], ['123', null]],
+};
+// [name, length badge, views, age]
+const LIMIT_CARDS = [
+  ['short-few', '3:00', '900', '2d ago'], ['short-many', '3:59', '1.2M', '1y ago'], ['mid-few', '11:03', '1.2K', '3d ago'],
+  ['mid-many', '20:00', '28K', '5y ago'], ['long-many', '1:35:33', '3M', '1d ago'], ['long-few', '2:08:28', 'No views', '1h ago'],
+  ['exactly-20', '20:00', '1,000 views', '1h ago'],
+  ['live', 'LIVE', '100 watching', ''], ['upcoming', 'Upcoming', '12 waiting', ''], ['unreadable', '', 'Members only', '2d ago'],
+];
+const badge = (text) => (text ? `<badge-shape class="ytBadgeShapeHost" role="img"><div class="ytBadgeShapeIcon" aria-hidden="true"></div>
+  <div class="ytBadgeShapeText" aria-hidden="true">${text}</div></badge-shape>` : '');
+const limitLink = (name) => `<a href="https://www.youtube.com/watch?v=${name.padEnd(11, '_')}">${name}</a>`;
+const lockup = (name, length, views, age, extra = '') => `<div class="ytLockupViewModelHorizontal"><div class="ytLockupViewModelContentImage">
+  <yt-thumbnail-overlay-badge-view-model><yt-thumbnail-badge-view-model>${badge(length)}</yt-thumbnail-badge-view-model></yt-thumbnail-overlay-badge-view-model>${extra}</div>
+  <div class="ytLockupViewModelMetadata">${limitLink(name)}
+  <div class="ytContentMetadataViewModelMetadataRow"><span class="ytContentMetadataViewModelMetadataText">1975</span></div>
+  <div class="ytContentMetadataViewModelMetadataRow">${[views, age].filter(Boolean).map((t) => `<span class="ytContentMetadataViewModelMetadataText">${t}</span>`).join('')}</div></div></div>`;
+const LIMIT_KINDS = {
+  'signed-in.html': (name, length, views, age) => `<ytd-video-renderer data-limit="${name}"><ytd-thumbnail>
+    <ytd-thumbnail-overlay-time-status-renderer><ytd-badge-supported-renderer>${badge(length)}</ytd-badge-supported-renderer></ytd-thumbnail-overlay-time-status-renderer></ytd-thumbnail>
+    ${limitLink(name)}${[views, age].filter(Boolean).map((t) => `<span class="inline-metadata-item">${t}</span>`).join('')}
+    <ytd-badge-supported-renderer>${badge('4K')}</ytd-badge-supported-renderer></ytd-video-renderer>`,
+  'signed-out.html': (name, ...rest) => `<yt-lockup-view-model data-limit="${name}">${lockup(name, ...rest)}</yt-lockup-view-model>`,
+  home: (name, ...rest) => `<ytd-rich-item-renderer data-limit="${name}"><yt-lockup-view-model>${lockup(name, ...rest)}</yt-lockup-view-model></ytd-rich-item-renderer>`,
+};
+
+async function checkLimits(browser) {
+  const results = [];
+  const check = (test, got, expect) => results.push({
+    test, ok: JSON.stringify(got) === JSON.stringify(expect), got: JSON.stringify(got), expect: JSON.stringify(expect) });
+  const settle = (page) => page.evaluate(() => new Promise((done) =>
+    requestAnimationFrame(() => requestAnimationFrame(done))));
+  const set = (page, sync) => page.evaluate((s) => chrome.storage.sync.set(s), sync);
+  const hidden = (page) => page.evaluate(() => [...document.querySelectorAll('[data-limit]')]
+    .filter((el) => getComputedStyle(el).display === 'none').map((el) => el.dataset.limit));
+  const row = (page) => page.evaluate(() => ['.yt-grid-age-count', '.yt-grid-age-toggle']
+    .map((sel) => document.querySelector(sel)).map((el) => (el.hidden ? '' : el.textContent)));
+  const OFF = { shorterThan: 0, longerThan: 0, minViews: 0, maxAgeDays: 0 };
+
+  for (const [file, card] of Object.entries(LIMIT_KINDS)) {
+    const t = (name) => `${file.replace('.html', '')}: ${name}`;
+    const onSearch = file !== 'home';
+    const cards = LIMIT_CARDS.map((c) => card(...c)).join('');
+    // A shelf with a short video in it, and a playlist that links to one: not single videos.
+    const traps = onSearch ? `<ytd-shelf-renderer data-limit="shelf">${card('inner', '0:30', '3', '2d ago').replace('data-limit', 'data-in')}</ytd-shelf-renderer>
+      <yt-lockup-view-model data-limit="playlist">${lockup('list', '0:30', '3 views', '2d ago', '<yt-collections-stack></yt-collections-stack>')}</yt-lockup-view-model>` : '';
+    const html = onSearch
+      ? fs.readFileSync(path.join(__dirname, 'fixtures', file), 'utf8')
+        .replace(/<\/ytd-item-section-renderer>/, `</ytd-item-section-renderer>${section(cards + traps)}`)
+      : `<!doctype html><html lang="en"><body><ytd-rich-grid-renderer>${cards}</ytd-rich-grid-renderer></body></html>`;
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    await loadWithContentScript(page, onSearch ? ROW_URL : 'https://www.youtube.com/', html, { cardWidth: 200 });
+    const boxes = () => page.evaluate(() => [...document.querySelectorAll('[data-limit], [data-test]')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return [r.left, r.top, r.width, r.height, el.style.order];
+    }));
+
+    if (file === 'signed-in.html') {
+      check('lengths', await page.evaluate((c) => c.map(([text]) => lengthInSeconds(text)), LENGTH_CASES), LENGTH_CASES.map((c) => c[1]));
+      for (const [language, cases] of Object.entries(VIEW_CASES)) {
+        check(`views, ${language}`, await page.evaluate(([c, l]) => c.map(([text]) => viewsInText(text, l)?.count ?? null), [cases, language]),
+          cases.map((c) => c[1]));
+      }
+    }
+
+    check(t('off by default'), await hidden(page), []);
+    const before = await boxes();
+    const cases = [
+      ['shorter than 20', { shorterThan: 20 }, ['mid-many', 'long-many', 'long-few', 'exactly-20']],
+      ['longer than 20', { longerThan: 20 }, ['short-few', 'short-many', 'mid-few', 'mid-many', 'exactly-20']],
+      ['between 4 and 20', { longerThan: 4, shorterThan: 20 }, ['short-few', 'short-many', 'mid-many', 'long-many', 'long-few', 'exactly-20']],
+      ['at least 1,000 views', { minViews: 1000 }, ['short-few', 'long-few']],
+      ['at least 1 view', { minViews: 1 }, ['long-few']],
+      ['length and views', { longerThan: 4, minViews: 1200 }, ['short-few', 'short-many', 'long-few', 'exactly-20']],
+      ['with a 30-day limit', { minViews: 1000, maxAgeDays: 30 }, ['short-few', 'short-many', 'mid-many', 'long-few']],
+      ['unreadable settings are off', { minViews: -5, shorterThan: null, longerThan: 'x' }, []],
+    ];
+    for (const [name, sync, expect] of cases) {
+      await set(page, { ...OFF, ...sync });
+      check(t(name), await hidden(page), expect);
+      // Counted once each, also when two filters hide the same video.
+      if (onSearch && expect.length) check(t(`${name}: count`), await row(page), [`${expect.length} hidden`, 'Show']);
+    }
+    await set(page, OFF);
+    check(t('off again: the page is as before'), await boxes(), before);
+    if (!onSearch) continue;
+    check(t('off again: no count'), await row(page), ['', '']);
+
+    await set(page, { ...OFF, minViews: 1000 });
+    await page.getByRole('button', { name: 'Show hidden videos' }).click();
+    check(t('Show'), [await hidden(page), await row(page)], [[], ['2 filtered shown', 'Hide']]);
+    await set(page, { minViews: 1200 });
+    check(t('a new limit hides again'), await row(page), ['3 hidden', 'Show']);
+
+    // A second batch, an item YouTube wraps in another element, and no loop.
+    await page.evaluate((more) => document.querySelector('ytd-section-list-renderer > #contents').insertAdjacentHTML('beforeend', more),
+      section(card('more-few', '5:00', '12', '1d ago') + card('more-many', '5:00', '12K', '1d ago') +
+        `<div data-limit="wrapper">${card('wrapped', '5:00', '7', '1d ago').replace('data-limit', 'data-in')}</div>`));
+    await settle(page);
+    check(t('second batch'), (await hidden(page)).slice(-2), ['more-few', 'wrapper']);
+    check(t('second batch: count'), await row(page), ['5 hidden', 'Show']);
+    check(t('no endless updates'), await page.evaluate(() => new Promise((done) => {
+      let n = 0;
+      new MutationObserver((m) => { n += m.length; }).observe(document.body, { childList: true, subtree: true });
+      setTimeout(() => done(n), 300);
+    })), 0);
+
+    // The badge can arrive after the card.
+    await set(page, { ...OFF, longerThan: 4 });
+    await page.evaluate((b) => { document.querySelector('[data-limit="unreadable"]').insertAdjacentHTML('beforeend', b); }, badge('0:41'));
+    await settle(page);
+    check(t('a badge that arrives late'), (await hidden(page)).includes('unreadable'), true);
+
+    // Newest first still sorts what is left, and the Hide button isn't counted.
+    await set(page, { ...OFF, minViews: 1200, order: 'newest' });
+    const order = await page.evaluate(() => ['long-many', 'mid-few', 'short-many', 'mid-many']
+      .map((n) => document.querySelector(`[data-limit="${n}"]`).getBoundingClientRect()).map((r) => [r.top, r.left]));
+    check(t('with Newest first'), order, [...order].sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+    const count = (await row(page))[0];
+    await page.evaluate(() => document.querySelector('[data-limit="mid-many"] > .yt-grid-hide').click());
+    check(t('with the Hide button'), [(await hidden(page)).includes('mid-many'), (await row(page))[0]], [true, count]);
+    await set(page, { hideShorts: true, hideShelves: true });
+    check(t('with Hide Shorts and shelves'), [(await hidden(page)).includes('shelf'), (await row(page))[0]], [true, count]);
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `limits-${file}.png`) });
+  }
+  return results;
+}
+
 async function main() {
   const { chromium } = resolvePlaywright();
   const launch = () => chromium.launch({ headless: true, executablePath: CHROME });
@@ -865,6 +1027,13 @@ async function main() {
     checks++;
     console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
     if (!r.ok) failures.push(`hide Shorts and shelves: ${r.test}: expected ${r.expect}, got ${r.got}`);
+  }
+
+  console.log('\nlength and views');
+  for (const r of await alone(checkLimits)) {
+    checks++;
+    console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
+    if (!r.ok) failures.push(`length and views: ${r.test}: expected ${r.expect}, got ${r.got}`);
   }
 
   await browser.close();

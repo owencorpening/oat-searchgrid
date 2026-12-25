@@ -1,4 +1,9 @@
-const DEFAULTS = { cardWidth: 320, maxAgeDays: 0, order: 'youtube', hideShorts: false, hideShelves: false }; // maxAgeDays: the Hour preset is 1/24
+// maxAgeDays: the Hour preset is 1/24. The last three: 0 = off.
+const DEFAULTS = {
+  cardWidth: 320, maxAgeDays: 0, order: 'youtube', hideShorts: false, hideShelves: false,
+  shorterThan: 0, longerThan: 0, minViews: 0,
+};
+const LIMITS = ['shorterThan', 'longerThan', 'minViews'];
 
 const agePreset = document.getElementById('agePreset');
 const customAge = document.getElementById('customAge');
@@ -23,6 +28,19 @@ agePreset.addEventListener('change', () => {
   if (!customAge.hidden) maxAgeInput.focus();
 });
 
+// An empty box, a minus or anything unreadable is off.
+const limitIn = (id) => Math.max(0, parseFloat(document.getElementById(id).value) || 0);
+
+// "Saved" goes away by itself; a problem stays until the next Save.
+let statusTimer;
+function showStatus(text, problem = false) {
+  clearTimeout(statusTimer);
+  const status = document.getElementById('status');
+  status.textContent = text;
+  status.classList.toggle('problem', problem);
+  if (text && !problem) statusTimer = setTimeout(() => showStatus(''), 2000);
+}
+
 function showHiddenCount(ids) {
   const n = ids.length;
   document.getElementById('hiddenCount').textContent =
@@ -37,6 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('order').value = s.order === 'newest' ? 'newest' : 'youtube';
     document.getElementById('hideShorts').checked = s.hideShorts === true;
     document.getElementById('hideShelves').checked = s.hideShelves === true;
+    LIMITS.forEach((id) => { document.getElementById(id).value = s[id] > 0 ? s[id] : ''; });
   });
   chrome.storage.local.get({ hiddenVideos: [] }, (s) => showHiddenCount(s.hiddenVideos));
 });
@@ -51,10 +70,13 @@ document.getElementById('save').addEventListener('click', () => {
   const order = document.getElementById('order').value;
   const hideShorts = document.getElementById('hideShorts').checked;
   const hideShelves = document.getElementById('hideShelves').checked;
-  chrome.storage.sync.set({ cardWidth, maxAgeDays, order, hideShorts, hideShelves }, () => {
+  const [shorterThan, longerThan, minViews] = LIMITS.map(limitIn);
+  if (shorterThan && longerThan >= shorterThan) {
+    showStatus('Not saved: no video is longer than ' + longerThan + ' and shorter than ' + shorterThan + ' minutes.', true);
+    return;
+  }
+  chrome.storage.sync.set({ cardWidth, maxAgeDays, order, hideShorts, hideShelves, shorterThan, longerThan, minViews }, () => {
     showAge(maxAgeDays);
-    const status = document.getElementById('status');
-    status.textContent = 'Saved';
-    setTimeout(() => (status.textContent = ''), 2000);
+    showStatus('Saved');
   });
 });
