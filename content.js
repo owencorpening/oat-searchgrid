@@ -2,9 +2,11 @@
 // allowed: the Hour preset is 1/24.
 // order: 'youtube', 'newest' or 'views'. Anything else is YouTube's order.
 // shorterThan and longerThan are minutes, minViews is a number of views: 0 = off.
+// hideWatched hides videos watched to at least watchedPercent.
 const DEFAULTS = {
   cardWidth: 320, maxAgeDays: 0, order: 'youtube', hideShorts: false, hideShelves: false,
   shorterThan: 0, longerThan: 0, minViews: 0, minAgeDays: 0, hideStreams: false,
+  hideWatched: false, watchedPercent: 90,
 };
 
 // The age row's choices, in minutes. popup.html lists the same ones.
@@ -410,10 +412,34 @@ function viewsOf(renderer) {
   return null;
 }
 
+// The red bar YouTube draws along the bottom of a thumbnail you've watched some
+// of. Its inline width is the share watched, such as "width: 95%". Not checked
+// on a signed-in page: the names come from two open source tools that read the
+// same bar, looked at 2026-12-25. If YouTube renames it, this is the one place.
+// - ytd-video-renderer and older home cards: "#progress" in the overlay.
+//   https://github.com/insin/control-panel-for-youtube (page.js, hideWatched)
+// - yt-lockup-view-model: the "Segment" classes.
+//   https://github.com/EvHaus/youtube-hide-watched (main.user.js, findWatchedElements)
+// The bar of a preview that plays on hover has other names, so it isn't read.
+const WATCHED_BAR = 'ytd-thumbnail-overlay-resume-playback-renderer #progress, ' +
+  '.ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment, ' +
+  '.ytThumbnailOverlayProgressBarHostWatchedProgressBarSegmentModern';
+
+// How much of a card's video was watched, in percent. Null if there is no bar,
+// or its width isn't a percentage.
+function watchedOf(renderer) {
+  const m = renderer.querySelector(WATCHED_BAR)?.style.width.match(/^(\d+(?:\.\d+)?)%$/);
+  return m ? Number(m[1]) : null;
+}
+
 const limitOf = (value) => (value > 0 ? value : 0);
 
-// Length and views. A video whose length or views can't be read passes.
+// Watched, length and views. A video whose bar, length or views can't be read passes.
 function isFilteredOut(renderer) {
+  if (settings.hideWatched === true) {
+    const watched = watchedOf(renderer);
+    if (watched !== null && watched >= (limitOf(settings.watchedPercent) || DEFAULTS.watchedPercent)) return true;
+  }
   const shorter = limitOf(settings.shorterThan) * 60;
   const longer = limitOf(settings.longerThan) * 60;
   if (shorter || longer) {
@@ -428,7 +454,7 @@ function isFilteredOut(renderer) {
 
 // Whether anything besides the "older than" limit hides videos.
 function hasOtherFilters() {
-  return settings.hideStreams === true ||
+  return settings.hideStreams === true || settings.hideWatched === true ||
     [settings.shorterThan, settings.longerThan, settings.minViews, settings.minAgeDays].some((v) => limitOf(v) > 0);
 }
 
@@ -458,7 +484,7 @@ function isTooNew(ageMinutes, limitMinutes) {
 // the homepage carry a view count but no relative-time span at all; those
 // fall through the existing "no parsable date, leave it alone" path below,
 // same as streams that are live now and upcoming videos.
-// The newer than, past streams, length and views filters hide cards here too, on both pages: the home
+// The newer than, past streams, watched, length and views filters hide cards here too, on both pages: the home
 // page's cards show the same badge and metadata as the search page's newer ones.
 // Returns how many results on the search page are older than the limit or fail
 // one of those, whether hidden now or shown again with the row's Show button.
@@ -583,7 +609,7 @@ function buildAgeRow() {
   row.setAttribute('role', 'group');
   row.setAttribute('aria-label', 'Hide videos older than');
   row.title = 'Search Grid: hides older videos from the results YouTube has loaded. It doesn\'t fetch extra ones. ' +
-    'The count includes videos hidden by the popup\'s newer than, past streams, length and views settings.';
+    'The count includes videos hidden by the popup\'s newer than, past streams, watched, length and views settings.';
   AGE_PRESETS.forEach(({ label, minutes }) => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -748,7 +774,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     showHidden = false;
     ageNote = '';
   }
-  for (const key of ['shorterThan', 'longerThan', 'minViews', 'minAgeDays', 'hideStreams']) {
+  for (const key of ['shorterThan', 'longerThan', 'minViews', 'minAgeDays', 'hideStreams', 'hideWatched', 'watchedPercent']) {
     if (!changes[key] || changes[key].newValue === settings[key]) continue;
     settings[key] = changes[key].newValue;
     showHidden = false;

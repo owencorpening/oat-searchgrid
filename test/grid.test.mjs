@@ -340,7 +340,7 @@ async function checkAgeRow(browser) {
   page = await popup({ maxAgeDays: 45, cardWidth: 260 });
   await page.click('#save');
   check('popup: Save keeps a custom age', await page.evaluate(() => window.saved), { maxAgeDays: 45, cardWidth: 260, order: 'youtube', hideShorts: false, hideShelves: false,
-    shorterThan: 0, longerThan: 0, minViews: 0, minAgeDays: 0, hideStreams: false });
+    shorterThan: 0, longerThan: 0, minViews: 0, minAgeDays: 0, hideStreams: false, hideWatched: false, watchedPercent: 90 });
   await page.selectOption('#order', { label: 'Newest first' });
   await page.click('#save');
   check('popup: Newest first', await page.evaluate(() => window.saved.order), 'newest');
@@ -1375,6 +1375,161 @@ async function checkRange(browser) {
   return results;
 }
 
+// Hide watched (content.js, popup): the red bar's width, on both search layouts and the home
+// page with newer and older cards. The bar's markup isn't from a signed-in page: see WATCHED_BAR.
+const oldBar = (width) => `<div id="overlays"><ytd-thumbnail-overlay-resume-playback-renderer class="ytd-thumbnail">
+  <div id="progress" class="ytd-thumbnail-overlay-resume-playback-renderer" style="${width}"></div></ytd-thumbnail-overlay-resume-playback-renderer></div>`;
+const newBar = (width, modern = '') => `<yt-thumbnail-bottom-overlay-view-model><yt-thumbnail-overlay-progress-bar-view-model>
+  <div class="ytThumbnailOverlayProgressBarHostWatchedProgressBar"><div class="ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment${modern}" style="${width}"></div></div>
+  </yt-thumbnail-overlay-progress-bar-view-model></yt-thumbnail-bottom-overlay-view-model>`;
+const classicCard = ({ name, width, length, age, channel }) => `<ytd-thumbnail>${badge(length)}${width === undefined ? '' : oldBar(width)}</ytd-thumbnail>
+  ${limitLink(name)}${by('/@' + channel, channel)}<span class="inline-metadata-item">5K</span><span class="inline-metadata-item">${age}</span>`;
+const newCard = ({ name, width, length, age, channel }, modern) =>
+  lockup(name, length, '5K', age, width === undefined ? '' : newBar(width, modern)) + by('/@' + channel, channel);
+const WATCHED_KINDS = {
+  'signed-in.html': (c) => `<ytd-video-renderer data-w="${c.name}">${classicCard(c)}</ytd-video-renderer>`,
+  'signed-out.html': (c) => `<yt-lockup-view-model data-w="${c.name}">${newCard(c, '')}</yt-lockup-view-model>`,
+  home: (c) => `<ytd-rich-item-renderer data-w="${c.name}"><yt-lockup-view-model>${newCard(c, 'Modern')}</yt-lockup-view-model></ytd-rich-item-renderer>`,
+  'home, older cards': (c) => `<ytd-rich-item-renderer data-w="${c.name}"><ytd-rich-grid-media>${classicCard(c)}</ytd-rich-grid-media></ytd-rich-item-renderer>`,
+};
+const watchedCard = (name, width, more) => ({ name, width, length: '10:00', age: '2d ago', channel: 'one', ...more });
+const WATCHED_CARDS = [
+  watchedCard('all', 'width: 100%'), watchedCard('never'), watchedCard('half', 'width: 50%'), watchedCard('at-90', 'width: 90%'),
+  watchedCard('under-90', 'width: 89.6%'), watchedCard('pixels', 'width: 200px'), watchedCard('no-width', ''), watchedCard('calc', 'width: calc(100% - 4px)'),
+  watchedCard('never-old', undefined, { age: '2y ago' }), watchedCard('all-old', 'width: 100%', { age: '2y ago' }),
+  watchedCard('never-short', undefined, { length: '0:40' }), watchedCard('all-two', 'width: 97%', { channel: 'two' }), watchedCard('never-two', undefined, { channel: 'two' }),
+];
+
+async function checkWatched(browser) {
+  const results = [];
+  const check = (test, got, expect) => results.push({
+    test, ok: JSON.stringify(got) === JSON.stringify(expect), got: JSON.stringify(got), expect: JSON.stringify(expect) });
+  const settle = (page) => page.evaluate(() => new Promise((done) =>
+    requestAnimationFrame(() => requestAnimationFrame(done))));
+  const set = (page, sync) => page.evaluate((s) => chrome.storage.sync.set(s), sync);
+  const hidden = (page) => page.evaluate(() => [...document.querySelectorAll('[data-w]')]
+    .filter((el) => getComputedStyle(el).display === 'none').map((el) => el.dataset.w));
+  const row = (page) => page.evaluate(() => ['.yt-grid-age-count', '.yt-grid-age-toggle']
+    .map((sel) => document.querySelector(sel)).map((el) => (el.hidden ? '' : el.textContent)));
+  const boxes = (page) => page.evaluate(() => [...document.querySelectorAll('[data-w], [data-test]')]
+    .filter((el) => getComputedStyle(el).display !== 'none').map((el) => {
+      const r = el.getBoundingClientRect();
+      return [el.dataset.w || el.dataset.test, r.left, r.top, r.width, r.height];
+    }));
+  const WATCHED = ['all', 'at-90', 'all-old', 'all-two'];
+  const inOrder = (names) => WATCHED_CARDS.map((c) => c.name).filter((n) => names.includes(n));
+
+  for (const [kind, card] of Object.entries(WATCHED_KINDS)) {
+    const t = (name) => `${kind.replace('.html', '')}: ${name}`;
+    const onSearch = kind.endsWith('.html');
+    const cards = WATCHED_CARDS.map(card).join('');
+    // A shelf with a watched video in it, and a watched playlist: not single videos.
+    const traps = `<ytd-shelf-renderer data-w="shelf">${card(watchedCard('inner', 'width: 100%')).replace('data-w', 'data-in')}</ytd-shelf-renderer>
+      <yt-lockup-view-model data-w="playlist">${lockup('list', '12 videos', '', '', newBar('width: 100%') + '<yt-collections-stack></yt-collections-stack>')}</yt-lockup-view-model>`;
+    const html = onSearch
+      ? fs.readFileSync(path.join(__dirname, 'fixtures', kind), 'utf8')
+        .replace(/<\/ytd-item-section-renderer>/, `</ytd-item-section-renderer>${section(cards + traps)}`)
+      : `<!doctype html><html lang="en"><body><ytd-rich-grid-renderer id="grid">${cards}</ytd-rich-grid-renderer></body></html>`;
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    const asked = [];
+    page.on('request', (r) => { if (!r.url().startsWith('data:')) asked.push(r.url()); });
+    await loadWithContentScript(page, onSearch ? ROW_URL : 'https://www.youtube.com/', html, { cardWidth: 200 });
+    await settle(page);
+    const askedBefore = asked.length;
+
+    check(t('off by default'), await hidden(page), []);
+    const before = await boxes(page);
+    await set(page, { hideWatched: true });
+    check(t('90% unless changed; no bar or an unreadable width stays'), await hidden(page), WATCHED);
+    if (onSearch) check(t('count'), await row(page), ['4 hidden', 'Show']);
+    // Taking the hidden cards out of the page altogether must change nothing: no blank cells.
+    const left = await boxes(page);
+    check(t('no blank cells'), await page.evaluate((names) => {
+      const gone = names.map((n) => document.querySelector(`[data-w="${n}"]`));
+      const back = gone.map((el) => { const mark = document.createComment(''); el.replaceWith(mark); return () => mark.replaceWith(el); });
+      const now = [...document.querySelectorAll('[data-w], [data-test]')].map((el) => {
+        const r = el.getBoundingClientRect();
+        return [el.dataset.w || el.dataset.test, r.left, r.top, r.width, r.height];
+      });
+      back.forEach((putBack) => putBack());
+      return now;
+    }, WATCHED), left);
+    await settle(page);
+
+    for (const [name, sync, expect] of [
+      ['50%', { watchedPercent: 50 }, [...WATCHED, 'half', 'under-90']],
+      ['100%', { watchedPercent: 100 }, ['all', 'all-old']],
+      ['an unreadable percentage is 90', { watchedPercent: 'x' }, WATCHED],
+      ['with a 30-day limit', { maxAgeDays: 30 }, [...WATCHED, 'never-old']],
+      ['with a length limit', { longerThan: 1 }, [...WATCHED, 'never-short']],
+      ['with age and length', { maxAgeDays: 30, longerThan: 1 }, [...WATCHED, 'never-old', 'never-short']],
+    ]) {
+      await set(page, { watchedPercent: 90, maxAgeDays: 0, longerThan: 0, ...sync });
+      check(t(name), await hidden(page), inOrder(expect));
+      if (onSearch) check(t(`${name}: count`), await row(page), [`${expect.length} hidden`, 'Show']);
+    }
+    await set(page, { watchedPercent: 90, maxAgeDays: 0, longerThan: 0 });
+
+    // A hidden channel's cards go for good, so the row counts only the other watched ones.
+    await page.evaluate(() => chrome.storage.local.set({ hiddenChannels: [{ id: '@two', name: 'two' }] }));
+    check(t('with a hidden channel'), await hidden(page), inOrder([...WATCHED, 'never-two']));
+    if (onSearch) {
+      check(t('with a hidden channel: count'), await row(page), ['3 hidden', 'Show']);
+      await page.getByRole('button', { name: 'Show hidden videos' }).click();
+      check(t('Show'), [await hidden(page), await row(page)], [['all-two', 'never-two'], ['3 filtered shown', 'Hide']]);
+      await page.getByRole('button', { name: 'Hide filtered videos' }).click();
+    }
+    await page.evaluate(() => chrome.storage.local.set({ hiddenChannels: [] }));
+    check(t('channel unhidden: the watched stay hidden'), await hidden(page), WATCHED);
+
+    // Cards loaded on scroll, and a bar that arrives after its card.
+    await page.evaluate(([more, sel]) => document.querySelector(sel).insertAdjacentHTML('beforeend', more), [
+      onSearch ? section(card(watchedCard('more-all', 'width: 95%')) + card(watchedCard('more-never'))) : card(watchedCard('more-all', 'width: 95%')) + card(watchedCard('more-never')),
+      onSearch ? 'ytd-section-list-renderer > #contents' : '#grid']);
+    await settle(page);
+    check(t('loaded on scroll'), await hidden(page), [...WATCHED, 'more-all']);
+    await page.evaluate((bar) => document.querySelector('[data-w="more-never"] :is(ytd-thumbnail, .ytLockupViewModelContentImage)').insertAdjacentHTML('beforeend', bar),
+      (kind === 'signed-in.html' || kind === 'home, older cards' ? oldBar : newBar)('width: 99%'));
+    await settle(page);
+    check(t('a bar that arrives late'), await hidden(page), [...WATCHED, 'more-all', 'more-never']);
+
+    await set(page, { hideWatched: false });
+    check(t('off: all back, without a reload'), await hidden(page), []);
+    check(t('off: as before'), (await boxes(page)).filter(([name]) => !name.startsWith('more-')), before);
+    if (onSearch) check(t('off: no count'), await row(page), ['', '']);
+    check(t('no request'), asked.length, askedBefore);
+  }
+
+  // The popup.
+  const html = fs.readFileSync(path.join(ROOT, 'popup.html'), 'utf8').replace(/<script.*<\/script>/, '');
+  const popup = async (saved) => {
+    const p = await (await browser.newContext({ viewport: { width: 264, height: 1100 } })).newPage();
+    await p.route('https://popup.test/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: html }));
+    await p.addInitScript((s) => {
+      window.saved = s;
+      window.chrome = { storage: { sync: { get: (d, cb) => cb({ ...d, ...window.saved }), set: (o, cb) => { Object.assign(window.saved, o); cb(); } }, local: { get: (d, cb) => cb(d) } } };
+    }, saved);
+    await goTo(p, 'https://popup.test/');
+    await p.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'popup.js'), 'utf8') });
+    await p.evaluate(() => document.dispatchEvent(new Event('DOMContentLoaded')));
+    return p;
+  };
+  const p = await popup({});
+  const box = p.locator('#watchedPercent');
+  check('popup: off, percentage out of sight', [await p.isChecked('#hideWatched'), await box.isVisible()], [false, false]);
+  await p.check('#hideWatched');
+  check('popup: on shows 90', [await box.isVisible(), await box.inputValue()], [true, '90']);
+  for (const [typed, saved] of [['75', 75], ['', 90], ['0', 90], ['-5', 90], ['250', 100]]) {
+    await box.fill(typed);
+    await p.click('#save');
+    check(`popup: "${typed}"`, [await p.evaluate(() => [window.saved.hideWatched, window.saved.watchedPercent]), await box.inputValue()], [[true, saved], String(saved)]);
+  }
+  if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, 'watched-popup.png'), fullPage: true });
+  const q = await popup({ hideWatched: true, watchedPercent: 60 });
+  check('popup shows saved values', [await q.isChecked('#hideWatched'), await q.inputValue('#watchedPercent'), await q.isVisible('#watchedPercent')], [true, '60', true]);
+  return results;
+}
+
 // A new batch must cost about the same on a long page as on a short one. grid.css once made Chrome
 // work out the style of the whole page again for each batch: 7 times the work at 300 results.
 // Counts, not times. What content.js reads on every card does still grow: docs/many-results.md.
@@ -1528,6 +1683,13 @@ async function main() {
     checks++;
     console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
     if (!r.ok) failures.push(`range: ${r.test}: expected ${r.expect}, got ${r.got}`);
+  }
+
+  console.log('\nhide watched');
+  for (const r of await alone(checkWatched)) {
+    checks++;
+    console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
+    if (!r.ok) failures.push(`hide watched: ${r.test}: expected ${r.expect}, got ${r.got}`);
   }
 
   console.log('\nmany results');

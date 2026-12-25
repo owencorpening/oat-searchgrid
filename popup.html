@@ -65,6 +65,13 @@
   <div class="hint">Filters the results YouTube has loaded. Use both for a range. YouTube rounds ages ("1 year ago" can be almost two), so the edges are approximate.</div>
   <label class="check"><input type="checkbox" id="hideStreams"> Hide past streams</label>
   <div class="hint">Finished live streams. Live, upcoming and premiered videos stay.</div>
+  <label class="check"><input type="checkbox" id="hideWatched"> Hide watched videos</label>
+  <div id="watchedLimit" hidden>
+    <label>Watched at least (%)
+      <input type="number" id="watchedPercent" min="1" max="100" step="1">
+    </label>
+  </div>
+  <div class="hint">Goes by the red bar YouTube shows on a thumbnail. No bar, as when you're signed out: the video stays.</div>
 
   <div class="pair">
     <label>Longer than (min)

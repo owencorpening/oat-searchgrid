@@ -23,6 +23,9 @@ A free Chrome extension for YouTube:
   as "1 week to 1 year old". Off by default.
 - **Hide past streams.** A checkbox in the popup hides finished live streams,
   on search results and the home page. Off by default.
+- **Hide watched videos.** A checkbox in the popup hides videos you've
+  watched past a percentage, 90 unless you change it, on search results and
+  the home page. Off by default.
 - **Newest first.** Set **Order** in the popup to sort the search results
   loaded so far by the age YouTube shows. More results are sorted in as they
   load. Off by default, which keeps YouTube's own order.
@@ -84,6 +87,11 @@ save a range that no YouTube age can fall in, such as 100 to 110 days.
 eight languages. Premieres stay: they are uploaded videos, not streams. Streams
 that are live now or upcoming stay as well, and so does a finished stream if
 YouTube shows its age without that label.
+
+**Hide watched videos** goes by the red bar YouTube draws on a thumbnail. If
+you're signed out, or your watch history is off or paused, there may be no bar
+to read, and a video without one always stays. It counts what the bar shows:
+a video watched elsewhere without your account isn't marked.
 
 Length and views are read from the badge and the text on each card. A video
 that shows neither, a live or upcoming one, a playlist or a Short is left alone.
@@ -153,6 +161,7 @@ Click the extension icon to open the popup:
 | --- | --- | --- |
 | Card min width (px) | Lower values pack more columns per row (grid uses `auto-fill`, so column count adapts to window width automatically). | `320` |
 | Hide videos older than | Any, Hour, Day, Week, Month (30 days), Year (365 days), or Custom with a number of days. The same setting as the row above search results, where one click applies it with no Save. Applies on both search results and the homepage. Past streams and premieres ("Streamed 4y ago") count too. Only streams live now and undated items (e.g. upcoming videos, homepage shorts-shelf cards) are always shown. | Any (off) |
+| Hide watched videos | Hides videos whose red bar shows at least this much watched. Search results and the home page. Videos with no bar stay, which can be all of them when you're signed out or watch history is paused. | Off; 90% when on |
 | Longer than, Shorter than (min) | Hides videos that are not longer, or not shorter, than this many minutes. `4.5` works. Search results and the home page. Videos with no length on the card stay. | Empty (off) |
 | At least this many views | Hides videos with fewer views. Search results and the home page. Videos with no view count on the card stay. | Empty (off) |
 | Order | YouTube's order, Newest first or Most viewed. Sorts the search results loaded so far, by YouTube's rounded ages or view counts. The Tab key and screen readers keep YouTube's order. Search results only; the home page keeps its order. | YouTube's order |
@@ -393,6 +402,9 @@ mistaken for an oversight later.
   Newer than, ranges and Hide past streams. Checked on one live
   signed-out search in English (2026-12-24), with later results and off; the
   other languages and the home page are covered by the tests.
+  Hide watched videos. Not checked on YouTube: the bar only shows signed in, and
+  its markup comes from two other open source tools (named in `content.js`, at
+  `WATCHED_BAR`). Covered by the tests only.
   Long search pages: two `:has()` rules in grid.css made Chrome restyle the whole
   page for every new batch, and are now plain. Timings, and what is still slow:
   [docs/many-results.md](docs/many-results.md).
