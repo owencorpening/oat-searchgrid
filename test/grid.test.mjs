@@ -978,6 +978,29 @@ async function checkLimits(browser) {
         check(`views, ${language}`, await page.evaluate(([c, l]) => c.map(([text]) => viewsInText(text, l)?.count ?? null), [cases, language]),
           cases.map((c) => c[1]));
       }
+      // The texts YouTube showed in each language, on both kinds of card, under a
+      // title and a channel name that look like counts.
+      const { about, ...live } = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'views-by-language.json'), 'utf8'));
+      for (const [language, { card, written }] of Object.entries(live)) {
+        const read = await page.evaluate(([card, written, language]) => {
+          const old = document.documentElement.lang;
+          document.documentElement.lang = language;
+          const lockup = (...rows) => rows.map((r) => `<div class="ytContentMetadataViewModelMetadataRow">${r.map((t) => `<span class="ytContentMetadataViewModelMetadataText">${t}</span>`).join('')}</div>`).join('');
+          const result = (...texts) => `<ytd-channel-name>${texts[0][0]}</ytd-channel-name>${texts.slice(1).flat().map((t) => `<span class="inline-metadata-item">${t}</span>`).join('')}`;
+          const answer = [lockup, result].map((layout) => {
+            const views = (...rows) => {
+              const el = document.createElement('div');
+              el.innerHTML = `<h3>${card[2][0]}</h3>${layout([card[2][0]], ...rows)}`;
+              return viewsOf(el);
+            };
+            return [card.map(([text, age]) => views([text, age])), written.map(([text]) => views([text])), views([card[0][1]])];
+          });
+          document.documentElement.lang = old;
+          return answer;
+        }, [card, written, language]);
+        const expected = [card.map((c) => c[2]), written.map((c) => c[1]), null];
+        check(`views, ${language}: YouTube's own texts, and never a title or channel name`, read, [expected, expected]);
+      }
     }
 
     check(t('off by default'), await hidden(page), []);
