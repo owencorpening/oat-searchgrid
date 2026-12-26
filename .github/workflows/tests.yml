@@ -34,6 +34,8 @@ jobs:
           node-version: 24
       - run: npm run package
       - run: scripts/check-package.sh
+      # The Edge listing: Microsoft's limits, and the text still matches.
+      - run: npm run test:edge
       # The Firefox package: the same files, and Mozilla's own checks.
       - run: npm run package:firefox
       - run: scripts/check-package.sh dist/search-grid-*-firefox.zip
