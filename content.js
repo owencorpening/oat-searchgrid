@@ -417,18 +417,20 @@ function lengthOf(renderer) {
 
 // How a view count is written, by page language. English "28K", "3.6M" and
 // "223" were seen on a live signed-out search (2026-12-24), and "2.3K views" on
-// Shorts there. The other languages were not seen on YouTube: their units are
-// the short number forms of CLDR 48.0.0 (all regions of a language together),
-// and the words for "views" are only needed where YouTube writes them out.
+// Shorts there. The others were seen on YouTube on 2026-12-25; what still comes
+// only from CLDR 48.0.0 is in docs/views-by-language.md. Cards show the short
+// units with no word for "views". The long units ("mille", "Millionen") and the
+// words were seen in the aria-label and on Shorts, and are read in case YouTube
+// shows them, as it does in English.
 const VIEW_LANGUAGES = {
   en: { units: { k: 1e3, m: 1e6, b: 1e9, bn: 1e9, l: 1e5, lakh: 1e5, cr: 1e7, crore: 1e7 }, words: 'views?' },
-  es: { units: { k: 1e3, mil: 1e3, m: 1e6 }, words: 'visualizaciones|visualización|vistas?' },
-  pt: { units: { mil: 1e3, m: 1e6, mi: 1e6, bi: 1e9, mm: 1e9 }, words: 'visualizações|visualização' },
-  fr: { units: { k: 1e3, m: 1e6, md: 1e9, g: 1e9 }, words: 'vues?' },
-  de: { units: { 'mio.': 1e6, 'mrd.': 1e9 }, words: 'aufrufe?' },
-  hi: { units: { 'हज़ार': 1e3, 'लाख': 1e5, 'क॰': 1e7, 'अ॰': 1e9 }, words: 'बार देखा गया' },
+  es: { units: { k: 1e3, mil: 1e3, m: 1e6, 'millón': 1e6, millones: 1e6 }, words: 'visualizaciones|visualización|vistas?' },
+  pt: { units: { mil: 1e3, m: 1e6, mi: 1e6, 'milhão': 1e6, 'milhões': 1e6, bi: 1e9, mm: 1e9 }, words: 'visualizações|visualização' },
+  fr: { units: { k: 1e3, mille: 1e3, m: 1e6, million: 1e6, millions: 1e6, md: 1e9, g: 1e9 }, words: 'vues?' },
+  de: { units: { 'mio.': 1e6, million: 1e6, millionen: 1e6, 'mrd.': 1e9 }, words: 'aufrufe?' },
+  hi: { units: { 'हज़ार': 1e3, 'लाख': 1e5, 'क॰': 1e7, 'करोड़': 1e7, 'अ॰': 1e9 }, words: 'व्यू' },
   ja: { units: { '万': 1e4, '億': 1e8 }, words: '回視聴' },
-  id: { units: { rb: 1e3, jt: 1e6, m: 1e9 }, words: 'x ditonton' },
+  id: { units: { rb: 1e3, ribu: 1e3, jt: 1e6, juta: 1e6, m: 1e9 }, words: 'x ditonton' },
 };
 
 // Reads "1.2K", "3M", "1,234", "1 view" or "No views". Returns null if the text

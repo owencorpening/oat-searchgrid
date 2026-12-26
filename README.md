@@ -101,8 +101,8 @@ a video watched elsewhere without your account isn't marked.
 Length and views are read from the badge and the text on each card. A video
 that shows neither, a live or upcoming one, a playlist or a Short is left alone.
 Views are YouTube's rounded numbers ("1.2K"). Lengths work in any language;
-views in the same eight as ages, though only English was seen on YouTube, and
-the others go by standard number formats.
+views in the same eight as ages. All eight were checked on YouTube, signed out,
+from tens to billions: [docs/views-by-language.md](docs/views-by-language.md).
 
 Newest first has limits too. It sorts what YouTube has loaded, not every
 video that matches, and by those same rounded ages: videos that all say "3d
@@ -203,7 +203,8 @@ no tab reload needed.
   is 1/24, so settings saved by earlier versions still work.
   The page's `lang` attribute picks which language's words to read, and a
   language or text that isn't listed is left alone. The words, and where each
-  was seen: [docs/ages-by-language.md](docs/ages-by-language.md).
+  was seen: [docs/ages-by-language.md](docs/ages-by-language.md), and for views
+  [docs/views-by-language.md](docs/views-by-language.md).
 - **Length and views.** `lengthOf` reads the time badge on the thumbnail and
   `viewsOf` the view count next to the age; comments there say where each was
   seen. A bare number counts as views only right before the age, so a channel

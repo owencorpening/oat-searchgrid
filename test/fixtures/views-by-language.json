@@ -1,0 +1,31 @@
+{
+  "about": "Texts from YouTube, signed out, 2026-12-25 (docs/views-by-language.md). card: [views, age, count] as a card shows them. written: [text, count] as in a card's aria-label or on a Short. No names or titles.",
+  "es": {
+    "card": [["0", "hace 57 s", 0], ["14", "hace 6 min", 14], ["1,7\u00a0K", "hace 1 h", 1700], ["105\u00a0K", "hace 1 h", 105000], ["7,2\u00a0M", "hace 6 m", 7200000], ["3366\u00a0M", "hace 15 a", 3366000000]],
+    "written": [["0 visualizaciones", 0], ["1,7 mil visualizaciones", 1700], ["6,4 millones de visualizaciones", 6400000], ["3,6\u00a0M de visualizaciones", 3600000]]
+  },
+  "pt": {
+    "card": [["0", "há 53 seg.", 0], ["20", "há 7 min.", 20], ["1,8\u00a0mil", "há 1 h", 1800], ["723\u00a0mil", "há 1 h", 723000], ["4,5\u00a0mi", "há 1 h", 4500000], ["3,3\u00a0bi", "há 1 h", 3300000000]],
+    "written": [["0 visualização", 0], ["1,8 mil visualizações", 1800], ["1,5 milhão de visualizações", 1500000], ["6,4 milhões de visualizações", 6400000], ["3,6\u00a0mi de visualizações", 3600000]]
+  },
+  "fr": {
+    "card": [["23", "il y a 8\u00a0min", 23], ["1,9\u00a0k", "il y a 1\u00a0h", 1900], ["186\u00a0k", "il y a 1\u00a0h", 186000], ["4,5\u00a0M", "il y a 1\u00a0h", 4500000], ["3,3\u00a0Md", "il y a 1\u00a0h", 3300000000]],
+    "written": [["2\u00a0vues", 2], ["1,9 mille\u00a0vues", 1900], ["1,5 million de vues", 1500000], ["6,4 millions de vues", 6400000], ["365\u00a0k vues", 365000]]
+  },
+  "de": {
+    "card": [["25", "vor 10 Min.", 25], ["2054", "vor 1 Std.", 2054], ["13.795", "vor 1 Std.", 13795], ["175.506", "vor 1 Std.", 175506], ["4,5\u00a0Mio.", "vor 1 Std.", 4500000], ["3,3\u00a0Mrd.", "vor 1 Std.", 3300000000]],
+    "written": [["2.054 Aufrufe", 2054], ["6,4 Millionen Aufrufe", 6400000], ["5,4 Mio. Aufrufe", 5400000], ["609.459 Aufrufe", 609459]]
+  },
+  "hi": {
+    "card": [["28", "11 मि॰ पहले", 28], ["2.1\u00a0हज़ार", "1 घं॰ पहले", 2100], ["1.7\u00a0लाख", "1 घं॰ पहले", 170000], ["32\u00a0लाख", "1 घं॰ पहले", 3200000], ["4.8\u00a0क॰", "1 घं॰ पहले", 48000000], ["3.3\u00a0अ॰", "1 घं॰ पहले", 3300000000]],
+    "written": [["10 व्यू", 10], ["2.1 हज़ार व्यू", 2100], ["3.6 लाख व्यू", 360000], ["1.6 करोड़ व्यू", 16000000], ["1.4\u00a0क॰ व्यू", 14000000]]
+  },
+  "ja": {
+    "card": [["32", "12 分前", 32], ["2324", "1 時間前", 2324], ["5.2万", "1 時間前", 52000], ["1692万", "1 時間前", 16920000], ["33億", "1 時間前", 3300000000]],
+    "written": [["16回視聴", 16], ["2,324回視聴", 2324], ["1万回視聴", 10000], ["1080万回視聴", 10800000]]
+  },
+  "id": {
+    "card": [["35", "14 mnt lalu", 35], ["2,4\u00a0rb", "1 jam lalu", 2400], ["380\u00a0rb", "1 jam lalu", 380000], ["3,2\u00a0jt", "1 jam lalu", 3200000], ["1,8\u00a0M", "1 jam lalu", 1800000000]],
+    "written": [["20 x ditonton", 20], ["2,4 ribu x ditonton", 2400], ["6,4 juta x ditonton", 6400000], ["50\u00a0rb x ditonton", 50000]]
+  }
+}

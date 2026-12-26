@@ -11,6 +11,7 @@ What changed for people who use Search Grid. New entries go under "Unreleased";
 - Faster on long search pages: with hundreds of results loaded, adding more takes about a third to a half as long as before. Nothing looks different.
 - Faster on a long home page too: about half as long, or less. Search Grid no longer reads a video again when nothing about it has changed.
 - Nothing changes in Chrome: `npm run package:firefox` makes a Firefox package from the same files, for trying out. It isn't published. (#24)
+- View counts were checked on YouTube in Spanish, Portuguese, French, German, Hindi, Japanese and Indonesian. The short counts on the cards were already read right. Counts written out in words, such as "6,4 millones de visualizaciones", are now read too, in case YouTube shows them.
 
 ## 1.4.0 (2026-12-25)
 
