@@ -54,6 +54,11 @@ apply as soon as you press **Save**. The row and the popup share one age
 limit. If you click an age in the row that is shorter than your "newer than"
 limit, nothing could match, so that limit is turned off and the row says so.
 
+The popup groups the settings by where they work: search results only, or
+search, home and channel pages. **The filters work on channel pages too**, on a
+channel's Videos and Live tabs and its own search. There's no row there to say how
+many are hidden, so if a channel looks empty, check the age limit first.
+
 **[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/search-grid-recency-filte/ljghjhddjnnnjmaakpimcbidjckddgdf)**
 
 - Support and questions: <https://owensappliedthinking.com/tools/search-grid/>
@@ -115,7 +120,7 @@ now, channels, playlists, shelves, ads, and members-only videos that show none)
 goes after those. Sorting by rating isn't possible: YouTube doesn't show ratings
 on the cards.
 
-**Hide Shorts** and **Hide suggestion shelves** only affect search results, not the home page. **Hide
+**Hide Shorts** and **Hide suggestion shelves** only affect search results, not the home page or channel pages. **Hide
 Shorts** goes by links: an item whose video links are all Shorts is hidden, so
 a normal video with "shorts" in its title stays. With it on, YouTube's own
 Shorts filter shows nothing. **Hide suggestion shelves** hides every other row
@@ -157,16 +162,22 @@ rather than built from source on install.
 
 Click the extension icon to open the popup:
 
-| Setting | What it does | Default |
-| --- | --- | --- |
-| Card min width (px) | Lower values pack more columns per row (grid uses `auto-fill`, so column count adapts to window width automatically). | `320` |
-| Hide videos older than | Any, Hour, Day, Week, Month (30 days), Year (365 days), or Custom with a number of days. The same setting as the row above search results, where one click applies it with no Save. Applies on both search results and the homepage. Past streams and premieres ("Streamed 4y ago") count too. Only streams live now and undated items (e.g. upcoming videos, homepage shorts-shelf cards) are always shown. | Any (off) |
-| Hide watched videos | Hides videos whose red bar shows at least this much watched. Search results and the home page. Videos with no bar stay, which can be all of them when you're signed out or watch history is paused. | Off; 90% when on |
-| Longer than, Shorter than (min) | Hides videos that are not longer, or not shorter, than this many minutes. `4.5` works. Search results and the home page. Videos with no length on the card stay. | Empty (off) |
-| At least this many views | Hides videos with fewer views. Search results and the home page. Videos with no view count on the card stay. | Empty (off) |
-| Order | YouTube's order, Newest first or Most viewed. Sorts the search results loaded so far, by YouTube's rounded ages or view counts. The Tab key and screen readers keep YouTube's order. Search results only; the home page keeps its order. | YouTube's order |
-| Hide Shorts | Removes Shorts shelves and single Shorts from search results. | Off |
-| Hide suggestion shelves | Removes rows such as "People also watched" from search results. | Off |
+| Setting | What it does | Where it works | Default |
+| --- | --- | --- | --- |
+| Card min width (px) | Lower values pack more columns per row (grid uses `auto-fill`, so column count adapts to window width automatically). | Search results only | `320` |
+| Order | YouTube's order, Newest first or Most viewed. Sorts the search results loaded so far, by YouTube's rounded ages or view counts. The Tab key and screen readers keep YouTube's order. | Search results only | YouTube's order |
+| Hide Shorts | Removes Shorts shelves and single Shorts. | Search results only | Off |
+| Hide suggestion shelves | Removes rows such as "People also watched". | Search results only | Off |
+| Hide videos older than | Any, Hour, Day, Week, Month (30 days), Year (365 days), or Custom with a number of days. The same setting as the row above search results, where one click applies it with no Save. Past streams and premieres ("Streamed 4y ago") count too. Only streams live now and undated items (e.g. upcoming videos, homepage shorts-shelf cards) are always shown. | Search, home and channel pages | Any (off) |
+| Hide videos newer than | The same choices. With the one above it makes a range. | Search, home and channel pages | Off |
+| Hide past streams | Hides finished live streams. Live, upcoming and premiered videos stay. | Search, home and channel pages | Off |
+| Hide watched videos | Hides videos whose red bar shows at least this much watched. Videos with no bar stay, which can be all of them when you're signed out or watch history is paused. | Search, home and channel pages | Off; 90% when on |
+| Longer than, Shorter than (min) | Hides videos that are not longer, or not shorter, than this many minutes. `4.5` works. Videos with no length on the card stay. | Search, home and channel pages | Empty (off) |
+| At least this many views | Hides videos with fewer views. Videos with no view count on the card stay. | Search, home and channel pages | Empty (off) |
+
+Videos and channels you hid with the buttons are gone from search, home and channel pages.
+`npm test` changes every setting on each kind of page and fails if the popup's
+heading above it says something else.
 
 Changes take effect immediately after **Save** — the content script
 listens for `chrome.storage.onChanged` and re-applies the settings live,
@@ -248,7 +259,9 @@ script never ran to begin with. `grid.css`'s selectors (`ytd-search
 itself has no effect on other YouTube pages (confirmed live: zero matches
 on the home page and a watch page). The recency filter's selectors are
 deliberately broader, since it's meant to apply on the homepage too — see
-above.
+above. They go by the kind of card, not the page, so the filters also reach
+other pages with the same cards. Seen on a channel's Videos and Live tabs and its own
+search (live, signed out, 2026-12-25); subscriptions wasn't checked.
 
 ## Releasing
 

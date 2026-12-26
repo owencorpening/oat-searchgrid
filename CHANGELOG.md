@@ -6,6 +6,7 @@ What changed for people who use Search Grid. New entries go under "Unreleased";
 
 ## Unreleased
 
+- The popup says where each setting works: a group for search results only, and one for search, home and channel pages. No setting changed what it does. The filters have worked on channel pages all along, which nothing said before. Screen readers now read the group and the hint with each setting. (#1)
 - Hide watched videos: a checkbox in the popup hides videos watched past a percentage, 90 unless you change it, in search results and on the home page. It goes by the red bar on the thumbnail, so a video without one stays. Off by default. (#38)
 - Faster on long search pages: with hundreds of results loaded, adding more takes about a third to a half as long as before. Nothing looks different.
 - Faster on a long home page too: about half as long, or less. Search Grid no longer reads a video again when nothing about it has changed.
