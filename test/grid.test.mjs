@@ -1674,6 +1674,146 @@ async function checkRemembered(browser) {
   return results;
 }
 
+// Where each setting works, against the heading it has in the popup. Every setting
+// is changed on each kind of page, and the page is compared with how it looked.
+const POPUP_SCOPES = {
+  'Search results only': ['search'],
+  'Search, home and channel pages': ['search', 'home', 'channel'],
+};
+// A value that shows, and what else has to be on for it to show.
+const SCOPE_VALUES = {
+  cardWidth: [200], order: ['newest'], hideShorts: [true], hideShelves: [true],
+  maxAgeDays: [30], minAgeDays: [30], hideStreams: [true], hideWatched: [true],
+  watchedPercent: [40, { hideWatched: true }], longerThan: [15], shorterThan: [5], minViews: [10000],
+};
+const scopeCards = (kind) => WATCHED_KINDS[kind](watchedCard('half', 'width: 50%')) + WATCHED_KINDS[kind](watchedCard('all', 'width: 100%'));
+const scopeFixture = (file) => fs.readFileSync(path.join(__dirname, 'fixtures', file), 'utf8');
+const scopeShort = '<a href="/shorts/SHORT000010">s</a>';
+const scopeShelf = '<ytd-shelf-renderer style="display:block"><a href="/watch?v=SHELF000001">s</a></ytd-shelf-renderer>';
+const SCOPE_PAGES = {
+  search: () => scopeFixture('ages-search.html').replace(/(id="contents"[^>]*>)/,
+    `$1${scopeCards('signed-in.html')}<ytd-video-renderer>${scopeShort}</ytd-video-renderer>${scopeShelf}`),
+  home: () => scopeFixture('ages-home.html').replace('<ytd-rich-grid-renderer>',
+    `$&${scopeCards('home')}<ytd-rich-item-renderer>${scopeShort}</ytd-rich-item-renderer>${scopeShelf}`),
+  // A channel's Videos tab has the home page's cards and its own search has the older ones, both
+  // in ytd-browse (seen on live YouTube, 2026-12-25: a limit of a day hid every video on both).
+  channel: () => SCOPE_PAGES.home().replace('<ytd-rich-grid-renderer>', `<ytd-browse page-subtype="channels">$&`)
+    .replace('</ytd-rich-grid-renderer>', `$&${scopeCards('signed-in.html')}</ytd-browse>`),
+};
+
+async function checkScope(browser) {
+  const results = [];
+  const check = (test, got, expect) => results.push({
+    test, ok: JSON.stringify(got) === JSON.stringify(expect), got: JSON.stringify(got), expect: JSON.stringify(expect) });
+  const settle = (page) => page.evaluate(() => new Promise((done) =>
+    requestAnimationFrame(() => requestAnimationFrame(done))));
+  // Every element with a place on the page, apart from what Search Grid itself adds.
+  const look = async (page) => {
+    await settle(page);
+    return page.evaluate(() => JSON.stringify([...document.querySelectorAll('body *')]
+      .filter((el) => !el.closest('.yt-grid-ages, .yt-grid-hide, .yt-grid-hide-channel')).map((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.left, r.top, r.width, r.height].map(Math.round);
+      })));
+  };
+
+  const popup = await (await browser.newContext({ viewport: { width: 280, height: 600 } })).newPage();
+  const html = fs.readFileSync(path.join(ROOT, 'popup.html'), 'utf8').replace(/<script.*<\/script>/, '');
+  await popup.route('https://popup.test/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: html }));
+  await popup.addInitScript(() => {
+    const area = { get: (d, cb) => cb({ ...d, maxAgeDays: 45, minAgeDays: 12, hideWatched: true,
+      hiddenVideos: ['a'], hiddenChannels: [{ id: '@one', name: 'A very long channel name that does not fit the popup' }] }), set: (o, cb) => cb() };
+    window.chrome = { storage: { sync: area, local: area } };
+  });
+  await goTo(popup, 'https://popup.test/');
+  await popup.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'popup.js'), 'utf8') });
+  await popup.evaluate(() => document.dispatchEvent(new Event('DOMContentLoaded')));
+
+  const pages = {};
+  for (const [kind, build] of Object.entries(SCOPE_PAGES)) {
+    pages[kind] = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    await loadWithContentScript(pages[kind], `https://www.youtube.com/scope-${kind}`, build());
+  }
+  const defaults = await pages.search.evaluate(() => DEFAULTS);
+  const set = (page, sync) => page.evaluate((s) => chrome.storage.sync.set(s), sync);
+  const where = {};
+  for (const key of Object.keys(defaults)) {
+    if (!SCOPE_VALUES[key]) { check(`${key}: has a value to try in SCOPE_VALUES`, false, true); continue; }
+    const [value, also] = SCOPE_VALUES[key];
+    where[key] = [];
+    for (const [kind, page] of Object.entries(pages)) {
+      await set(page, { ...defaults, ...also });
+      const before = await look(page);
+      await set(page, { [key]: value });
+      if (await look(page) !== before) where[key].push(kind);
+      await set(page, defaults);
+    }
+    // A setting's field has the setting's name as its id.
+    const heading = await popup.evaluate((id) =>
+      document.getElementById(id)?.closest('fieldset')?.querySelector('legend').textContent.trim() ?? 'none', key);
+    check(`${key}: works where "${heading}" says`, where[key], POPUP_SCOPES[heading] ?? heading);
+  }
+  if (process.env.SCOPES) console.log(JSON.stringify(where, null, 1));
+  // The two hide lists have no heading; they work on every page the filters do.
+  for (const [name, local] of [['hidden videos', { hiddenVideos: ['half_______'] }], ['hidden channels', { hiddenChannels: [{ id: '@one', name: 'one' }] }]]) {
+    const works = [];
+    for (const [kind, page] of Object.entries(pages)) {
+      const before = await look(page);
+      await page.evaluate((l) => chrome.storage.local.set(l), local);
+      if (await look(page) !== before) works.push(kind);
+      await page.evaluate(() => chrome.storage.local.set({ hiddenVideos: [], hiddenChannels: [] }));
+    }
+    check(`${name}: work on every kind of page`, works, ['search', 'home', 'channel']);
+  }
+
+  // The popup for screen readers and keyboards, with every optional field showing.
+  const cdp = await popup.context().newCDPSession(popup);
+  const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+  const parents = new Map(nodes.flatMap((n) => (n.childIds || []).map((c) => [c, n])));
+  const fields = nodes.filter((n) => ['spinbutton', 'combobox', 'checkbox'].includes(n.role?.value));
+  check('popup: every setting has a name of its own', [fields.length, new Set(fields.map((n) => n.name?.value).filter(Boolean)).size], [14, 14]);
+  const groupOf = (n) => { while (n && n.role?.value !== 'group') n = parents.get(n.nodeId); return n?.name?.value; };
+  check('popup: screen readers get the heading with every setting', fields.filter((n) => !POPUP_SCOPES[groupOf(n)]).map((n) => n.name?.value), []);
+  const focusable = await popup.evaluate(() => [...document.querySelectorAll('input, select, button, a[href]')].map((el) => el.id || el.textContent));
+  for (const [key, expect] of [['Tab', focusable], ['Shift+Tab', [...focusable].reverse()]]) {
+    const reached = [];
+    const covered = [];
+    await popup.evaluate((back) => {
+      document.activeElement.blur();
+      const edge = document.createElement('span');
+      edge.tabIndex = -1;
+      if (back) document.body.append(edge); else document.body.prepend(edge);
+      edge.focus();
+      edge.addEventListener('blur', () => edge.remove());
+    }, key !== 'Tab');
+    for (let i = 0; i < focusable.length; i++) {
+      await popup.keyboard.press(key);
+      const [name, clear] = await popup.evaluate(() => {
+        const el = document.activeElement;
+        const r = el.getBoundingClientRect();
+        const top = document.elementFromPoint(r.left + r.width / 2, r.top + 2);
+        return [el.id || el.textContent, el === top || el.contains(top)];
+      });
+      reached.push(name);
+      if (!clear) covered.push(name);
+    }
+    check(`popup: ${key} reaches everything, and nothing covers it`, [reached, covered], [expect, []]);
+  }
+  // At 200% the popup's window is twice as wide, up to Chrome's 800 pixels.
+  const spills = () => popup.evaluate(() => [document.documentElement.scrollWidth > innerWidth,
+    ...[...document.querySelectorAll('body *')].filter((el) => {
+      const r = el.getBoundingClientRect();
+      const box = document.body.getBoundingClientRect();
+      return r.width && (r.right > box.right + 1 || (el.tagName !== 'SPAN' && el.tagName !== 'SELECT' && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline'));
+    }).map((el) => el.id || el.tagName)]);
+  check('popup: nothing spills over at 100%', await spills(), [false]);
+  await popup.setViewportSize({ width: 560, height: 600 });
+  await popup.evaluate(() => { document.documentElement.style.zoom = 2; });
+  check('popup: nothing spills over at 200%', await spills(), [false]);
+  if (process.env.SHOTS) await popup.screenshot({ path: path.join(process.env.SHOTS, 'scope-popup-200.png') });
+  return results;
+}
+
 async function main() {
   const { chromium } = resolvePlaywright();
   const launch = () => chromium.launch({ headless: true, executablePath: CHROME });
@@ -1808,6 +1948,13 @@ async function main() {
     checks++;
     console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
     if (!r.ok) failures.push(`hide watched: ${r.test}: expected ${r.expect}, got ${r.got}`);
+  }
+
+  console.log('\nwhere each setting works');
+  for (const r of await alone(checkScope)) {
+    checks++;
+    console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
+    if (!r.ok) failures.push(`where each setting works: ${r.test}: expected ${r.expect}, got ${r.got}`);
   }
 
   console.log('\nmany results');

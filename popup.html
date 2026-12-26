@@ -1,10 +1,16 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
+<title>Search Grid settings</title>
 <style>
+  html { scroll-padding-top: 36px; } /* a focused field isn't left under the sticky heading */
   body { font-family: system-ui, sans-serif; width: 240px; padding: 12px; }
-  h3 { margin: 0 0 8px; font-size: 14px; }
+  h1 { margin: 0 0 8px; font-size: 14px; }
+  h2 { margin: 14px 0 0; font-size: 13px; }
+  fieldset { min-width: 0; margin: 14px 0 0; padding: 0; border: 0; }
+  /* The scope of the settings below it. It stays in sight while they scroll by. */
+  legend { position: sticky; top: 0; z-index: 1; box-sizing: border-box; width: 100%; padding: 4px 6px; background: #ececec; font-size: 12px; font-weight: 600; }
   label { display: block; margin-top: 10px; font-size: 13px; }
   input, select { width: 100%; box-sizing: border-box; padding: 4px; margin-top: 4px; }
   label.check { display: flex; align-items: center; gap: 6px; }
@@ -23,90 +29,98 @@
 </style>
 </head>
 <body>
-  <h3>Search Grid &amp; Recency Filter</h3>
+  <h1>Search Grid &amp; Recency Filter</h1>
 
-  <label>Card min width (px)
-    <input type="number" id="cardWidth" min="150" max="800" step="10">
-  </label>
-  <div class="hint">Lower = more columns per row</div>
+  <!-- Each legend says where the settings under it work. test/grid.test.mjs
+       changes every setting on each kind of page and compares. -->
+  <fieldset>
+    <legend>Search results only</legend>
+    <label>Card min width (px)
+      <input type="number" id="cardWidth" aria-describedby="cardHint" min="150" max="800" step="10">
+    </label>
+    <div class="hint" id="cardHint">Lower = more columns per row</div>
 
-  <label>Hide videos older than
-    <select id="agePreset">
-      <option value="0">Any (show all ages)</option>
-      <option value="60">Hour</option>
-      <option value="1440">Day</option>
-      <option value="10080">Week</option>
-      <option value="43200">Month</option>
-      <option value="525600">Year</option>
-      <option value="custom">Custom</option>
-    </select>
-  </label>
-  <div id="customAge" hidden>
-    <label>Days
-      <input type="number" id="maxAgeDays" min="1" step="1">
+    <label>Order
+      <select id="order" aria-describedby="orderHint">
+        <option value="youtube">YouTube's order</option>
+        <option value="newest">Newest first</option>
+        <option value="views">Most viewed</option>
+      </select>
     </label>
-  </div>
-  <label>Hide videos newer than
-    <select id="newerPreset">
-      <option value="0">Off</option>
-      <option value="60">Hour</option>
-      <option value="1440">Day</option>
-      <option value="10080">Week</option>
-      <option value="43200">Month</option>
-      <option value="525600">Year</option>
-      <option value="custom">Custom</option>
-    </select>
-  </label>
-  <div id="customNewer" hidden>
-    <label>Days
-      <input type="number" id="minAgeDays" min="1" step="1">
-    </label>
-  </div>
-  <div class="hint">Filters the results YouTube has loaded. Use both for a range. YouTube rounds ages ("1 year ago" can be almost two), so the edges are approximate.</div>
-  <label class="check"><input type="checkbox" id="hideStreams"> Hide past streams</label>
-  <div class="hint">Finished live streams. Live, upcoming and premiered videos stay.</div>
-  <label class="check"><input type="checkbox" id="hideWatched"> Hide watched videos</label>
-  <div id="watchedLimit" hidden>
-    <label>Watched at least (%)
-      <input type="number" id="watchedPercent" min="1" max="100" step="1">
-    </label>
-  </div>
-  <div class="hint">Goes by the red bar YouTube shows on a thumbnail. No bar, as when you're signed out: the video stays.</div>
+    <div class="hint" id="orderHint">Sorts the results loaded so far, by YouTube's rounded ages or view counts. The Tab key and screen readers keep YouTube's order.</div>
 
-  <div class="pair">
-    <label>Longer than (min)
-      <input type="number" id="longerThan" min="0" step="any" placeholder="Any">
-    </label>
-    <label>Shorter than (min)
-      <input type="number" id="shorterThan" min="0" step="any" placeholder="Any">
-    </label>
-  </div>
-  <label>At least this many views
-    <input type="number" id="minViews" min="0" step="1" placeholder="Any">
-  </label>
-  <div class="hint">Hides the rest, in search results and on the home page. Empty = off. Videos that show no length or views stay.</div>
+    <label class="check"><input type="checkbox" id="hideShorts"> Hide Shorts</label>
+    <label class="check"><input type="checkbox" id="hideShelves" aria-describedby="shelvesHint"> Hide suggestion shelves</label>
+    <div class="hint" id="shelvesHint">Shelves are rows such as "People also watched".</div>
+  </fieldset>
 
-  <label>Order
-    <select id="order">
-      <option value="youtube">YouTube's order</option>
-      <option value="newest">Newest first</option>
-      <option value="views">Most viewed</option>
-    </select>
-  </label>
-  <div class="hint">Sorts the search results loaded so far, by YouTube's rounded ages or view counts. The Tab key and screen readers keep YouTube's order.</div>
+  <fieldset>
+    <legend>Search, home and channel pages</legend>
+    <label>Hide videos older than
+      <select id="agePreset" aria-describedby="ageHint">
+        <option value="0">Any (show all ages)</option>
+        <option value="60">Hour</option>
+        <option value="1440">Day</option>
+        <option value="10080">Week</option>
+        <option value="43200">Month</option>
+        <option value="525600">Year</option>
+        <option value="custom">Custom</option>
+      </select>
+    </label>
+    <div id="customAge" hidden>
+      <label>Days
+        <input type="number" id="maxAgeDays" aria-label="Days, for hide videos older than" min="1" step="1">
+      </label>
+    </div>
+    <label>Hide videos newer than
+      <select id="newerPreset" aria-describedby="ageHint">
+        <option value="0">Off</option>
+        <option value="60">Hour</option>
+        <option value="1440">Day</option>
+        <option value="10080">Week</option>
+        <option value="43200">Month</option>
+        <option value="525600">Year</option>
+        <option value="custom">Custom</option>
+      </select>
+    </label>
+    <div id="customNewer" hidden>
+      <label>Days
+        <input type="number" id="minAgeDays" aria-label="Days, for hide videos newer than" min="1" step="1">
+      </label>
+    </div>
+    <div class="hint" id="ageHint">Filters the videos YouTube has loaded. Use both for a range. YouTube rounds ages ("1 year ago" can be almost two), so the edges are approximate.</div>
+    <label class="check"><input type="checkbox" id="hideStreams" aria-describedby="streamsHint"> Hide past streams</label>
+    <div class="hint" id="streamsHint">Finished live streams. Live, upcoming and premiered videos stay.</div>
+    <label class="check"><input type="checkbox" id="hideWatched" aria-describedby="watchedHint"> Hide watched videos</label>
+    <div id="watchedLimit" hidden>
+      <label>Watched at least (%)
+        <input type="number" id="watchedPercent" min="1" max="100" step="1">
+      </label>
+    </div>
+    <div class="hint" id="watchedHint">Goes by the red bar YouTube shows on a thumbnail. No bar, as when you're signed out: the video stays.</div>
 
-  <label class="check"><input type="checkbox" id="hideShorts"> Hide Shorts</label>
-  <label class="check"><input type="checkbox" id="hideShelves"> Hide suggestion shelves</label>
-  <div class="hint">In search results. Shelves are rows such as "People also watched".</div>
+    <div class="pair">
+      <label>Longer than (min)
+        <input type="number" id="longerThan" aria-describedby="limitsHint" min="0" step="any" placeholder="Any">
+      </label>
+      <label>Shorter than (min)
+        <input type="number" id="shorterThan" aria-describedby="limitsHint" min="0" step="any" placeholder="Any">
+      </label>
+    </div>
+    <label>At least this many views
+      <input type="number" id="minViews" aria-describedby="limitsHint" min="0" step="1" placeholder="Any">
+    </label>
+    <div class="hint" id="limitsHint">Hides the rest. Empty = off. Videos that show no length or views stay.</div>
+  </fieldset>
 
   <button id="save">Save</button>
-  <div id="status"></div>
+  <div id="status" role="status"></div>
 
-  <label>Hidden videos</label>
+  <h2>Hidden videos</h2>
   <div class="hint" id="hiddenCount">None</div>
   <button id="unhide">Unhide all videos</button>
 
-  <label id="channelsLabel">Hidden channels</label>
+  <h2 id="channelsLabel">Hidden channels</h2>
   <div class="hint" id="noChannels">None. Point at a video and click Hide channel.</div>
   <ul id="channels" aria-labelledby="channelsLabel"></ul>
 
