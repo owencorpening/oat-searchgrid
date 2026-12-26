@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="13 13 102 102" width="300" height="300">
+  <title>Search Grid</title>
+  <!-- icons/icon128.png as a vector: the same shapes and colours, without its soft shadow. -->
+  <rect x="16" y="16" width="96" height="96" rx="18" fill="#3DF5FF"/>
+  <rect x="22" y="22" width="84" height="84" rx="12" fill="#0A0E12"/>
+  <rect x="29" y="29" width="30" height="30" rx="5.4" fill="#FFC21A"/>
+  <rect x="69" y="29" width="30" height="30" rx="5.4" fill="#3DF5FF"/>
+  <rect x="29" y="69" width="30" height="30" rx="5.4" fill="#3DF5FF"/>
+  <rect x="69" y="69" width="30" height="30" rx="5.4" fill="#3DF5FF"/>
+</svg>

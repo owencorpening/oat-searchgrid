@@ -290,6 +290,11 @@ run lint:firefox` runs Mozilla's checks on it, and `npm run test:firefox` tries
 it in a real Firefox with a temporary profile. Results and what's left:
 [docs/firefox-port.md](docs/firefox-port.md).
 
+The Chrome zip fits Microsoft's Edge Add-ons store as it is. What to paste and
+upload there: [store/edge/checklist.md](store/edge/checklist.md). `npm run
+test:edge` checks those files; after a change to the description in
+`store/listing.md`, run `npm run test:edge -- --write` to copy it over.
+
 ## Development history
 
 Short log of scope decisions, not a commit-by-commit changelog (see
