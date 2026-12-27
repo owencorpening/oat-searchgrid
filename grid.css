@@ -230,6 +230,23 @@ ytd-search #contents.ytd-item-section-renderer > yt-lockup-view-model .ytLockupV
 .yt-grid-hide-channel:focus {
   opacity: 1;
 }
+/* White inside black, so it shows on any page colour or thumbnail. */
+.yt-grid-hide:focus-visible,
+.yt-grid-hide-channel:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px #0f0f0f;
+}
+
+/* Read by screen readers, not seen. */
+.yt-grid-spoken {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 /* A hidden channel's cards, on search results and the home page. */
 .yt-grid-channel-hidden {
@@ -271,6 +288,10 @@ ytd-search #contents.ytd-item-section-renderer > yt-lockup-view-model .ytLockupV
 .yt-grid-undo button:is(:hover, :focus-visible) {
   background: rgba(62, 166, 255, 0.2);
 }
+.yt-grid-undo button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 0;
+}
 html[dark] .yt-grid-undo {
   background: #f1f1f1;
   color: #0f0f0f;
@@ -279,7 +300,7 @@ html[dark] .yt-grid-undo button {
   color: #065fd4;
 }
 html[dark] .yt-grid-undo button:is(:hover, :focus-visible) {
-  background: rgba(6, 95, 212, 0.12);
+  background: rgba(6, 95, 212, 0.08);
 }
 
 ytd-search #contents.ytd-item-section-renderer > yt-lockup-view-model .ytLockupViewModelMetadata {

@@ -1366,6 +1366,7 @@ async function checkChannels(browser) {
     check(t('a reused card is judged again'), (await hidden(page)).includes('a9'), false);
     await press(page, 'a9');
     check(t('the button reads the card when pressed'), (await saved(page)).hiddenChannels.map((c) => c.id), ['@alpha', '@gamma']);
+    await page.waitForTimeout(1000); // the message for screen readers comes a moment later, outside <body>
     check(t('no endless updates'), await page.evaluate(() => new Promise((done) => {
       let n = 0;
       new MutationObserver((m) => { n += m.length; }).observe(document.documentElement, { childList: true, subtree: true, attributes: true });
@@ -2201,6 +2202,269 @@ async function checkChannelRow(browser) {
   return results;
 }
 
+// Keyboard, screen reader names and announcements, and contrast (content.js, grid.css, popup), on
+// made-up pages. No screen reader runs here: names and roles are what Chrome hands to one.
+const A11Y_PAGES = {
+  search: { url: ROW_URL, kind: 'signed-in.html' },
+  'search, lockups': { url: ROW_URL, kind: 'signed-out.html' },
+  home: { url: 'https://www.youtube.com/', kind: 'home' },
+};
+const A11Y_CARDS = [['one', by('/@alpha', 'Alpha')], ['two', by('/@alpha', 'Alpha')], ['three', by('/@beta', 'Beta')], ['four', by('/@gamma', 'Gamma')]];
+// The lowest contrast between text and what is behind it, for the elements given.
+const lowestContrast = (page, selector, behind) => page.evaluate(([sel, base]) => {
+  const rgba = (c) => { const v = c.match(/[\d.]+/g).map(Number); return v.length < 4 ? [...v, 1] : v; };
+  const over = (top, under) => top.slice(0, 3).map((v, i) => v * top[3] + under[i] * (1 - top[3]));
+  const lum = (c) => c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    .reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const found = [...document.querySelectorAll(sel)].filter((el) => el.getClientRects().length);
+  return found.length && Math.min(...found.map((el) => {
+    const chain = [];
+    for (let e = el; e && e !== document.body && e !== document.documentElement; e = e.parentElement) chain.unshift(rgba(getComputedStyle(e).backgroundColor));
+    const back = chain.reduce((under, c) => over(c, under), base);
+    const [a, b] = [lum(over(rgba(getComputedStyle(el).color), back)), lum(back)].sort((x, y) => y - x);
+    return Math.round((a + 0.05) / (b + 0.05) * 100) / 100;
+  }));
+}, [selector, behind]);
+
+async function checkAccessibility(browser) {
+  const results = [];
+  const check = (test, got, expect) => results.push({
+    test, ok: JSON.stringify(got) === JSON.stringify(expect), got: JSON.stringify(got), expect: JSON.stringify(expect) });
+  const enough = (test, ratio) => results.push({ test, ok: ratio >= 4.5, got: String(ratio), expect: '4.5 or more' });
+  const QUIET = 1000; // longer than QUIET_MS in content.js
+  const pageOf = (cards, home, dark) => `<!doctype html><html lang="en"${dark ? ' dark' : ''}><head><meta charset="utf-8"><style>
+    body { background: ${dark ? '#0f0f0f' : '#fff'}; } ytd-rich-item-renderer, ytd-video-renderer, ytd-section-list-renderer { display: block; min-height: 60px; }</style></head><body>${home
+    ? `<ytd-rich-grid-renderer>${cards}</ytd-rich-grid-renderer>`
+    : `<ytd-search><div id="primary"><ytd-section-list-renderer><div id="contents">${section(cards)}</div></ytd-section-list-renderer></div></ytd-search>`}</body></html>`;
+  const open = async (url, html, sync = {}) => {
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    await loadWithContentScript(page, url, html, sync);
+    // Everything a screen reader is told, in order.
+    await page.evaluate(() => {
+      window.told = [];
+      new MutationObserver((records) => records.forEach((r) => r.addedNodes.forEach((n) => {
+        const el = n.nodeType === 1 ? n : n.parentElement;
+        if (el && el.closest('[role="status"], [role="alert"], [aria-live]') && n.textContent) window.told.push(n.textContent);
+      }))).observe(document, { childList: true, subtree: true, characterData: true });
+    });
+    return page;
+  };
+  const told = async (page) => {
+    await page.waitForTimeout(QUIET);
+    return page.evaluate(() => window.told.splice(0));
+  };
+  const focused = (page) => page.evaluate(() => {
+    const el = document.activeElement;
+    return el === document.body ? 'nothing' : el.getAttribute('aria-label') || el.textContent.trim();
+  });
+  const ring = (page) => page.evaluate(() => {
+    const s = getComputedStyle(document.activeElement);
+    return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 && s.visibility === 'visible';
+  });
+
+  await Promise.all(Object.entries(A11Y_PAGES).map(async ([where, { url, kind }]) => {
+    const t = (name) => `${where}: ${name}`;
+    const home = kind === 'home';
+    const card = CHANNEL_KINDS[kind];
+    const html = pageOf(A11Y_CARDS.map((c) => card(...c)).join(''), home);
+    let page = await open(url, html);
+
+    // Tab through the whole page: every button is reached, in order, with a name and a ring.
+    const wanted = await page.evaluate(() => [...document.querySelectorAll('.yt-grid-ages button, .yt-grid-hide, .yt-grid-hide-channel')]
+      .filter((b) => b.getClientRects().length).length);
+    const names = [];
+    const rings = [];
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press('Tab');
+      if (await focused(page) === 'nothing') break;
+      if (!await page.evaluate(() => document.activeElement.matches('button'))) continue;
+      names.push(await focused(page));
+      rings.push(await ring(page));
+    }
+    check(t('Tab reaches every button, each with its own name'), [names.length, names], [wanted, [
+      ...(home ? [] : ['Any', 'Hour', 'Day', 'Week', 'Month', 'Year']),
+      ...A11Y_CARDS.flatMap(([id, byline]) => [`Hide ${id}`, `Hide channel ${byline.match(/>(\w+)<\/a>$/)[1]}`])]]);
+    check(t('each shows the focus'), rings.every(Boolean), true);
+    check(t('Chrome gives a screen reader the same names'), await page.getByRole('button', { name: 'Hide channel Beta', exact: true }).count(), 1);
+    await page.focus('[data-ch="two"] > .yt-grid-hide');
+    await page.waitForFunction(() => getComputedStyle(document.activeElement).opacity === '1').catch(() => {});
+    check(t('a focused Hide can be seen'), await page.evaluate(() => getComputedStyle(document.activeElement).opacity), '1');
+    await told(page);
+
+    // Hide with the keyboard: on to the next card, and from the last one back.
+    await page.keyboard.press('Enter');
+    check(t('Hide goes on to the next video'), [await focused(page), await told(page)], ['Hide three', ['1 video hidden']]);
+    await page.focus('[data-ch="four"] > .yt-grid-hide');
+    await page.keyboard.press('Space');
+    check(t('Hide on the last video goes back one'), await focused(page), 'Hide three');
+    await told(page);
+
+    // A reused card: the names follow.
+    await page.evaluate(() => {
+      const [title] = [...document.querySelectorAll('[data-ch="three"] a[href*="/watch"]')];
+      title.textContent = 'Another';
+      document.querySelectorAll('[data-ch="three"] a[href*="/@"]').forEach((a) => { a.setAttribute('href', '/@delta'); if (a.textContent) a.textContent = 'Delta'; });
+      document.querySelector('[data-ch="three"]').append(document.createElement('i'));
+    });
+    await page.waitForTimeout(100);
+    check(t('a reused card gets new names'), await page.evaluate(() => [...document.querySelectorAll('[data-ch="three"] > button')]
+      .map((b) => b.getAttribute('aria-label'))), ['Hide Another', 'Hide channel Delta']);
+    await page.context().close();
+
+    // Hide channel: to Undo, and from there back to the videos by each way out.
+    for (const [key, then, count] of [['Enter', 'Hide channel Alpha', 4], ['Tab', 'Hide channel Beta', 2], ['Shift+Tab', 'Hide channel Beta', 2], ['Escape', 'Hide channel Beta', 2]]) {
+      page = await open(url, html);
+      await told(page);
+      await page.focus('[data-ch="one"] > .yt-grid-hide-channel');
+      await page.keyboard.press('Enter');
+      const first = [await focused(page), await ring(page), await told(page)];
+      if (key === 'Enter') check(t('Hide channel goes to Undo, and says how many went'), first, ['Undo', true, ['Channel hidden: Alpha, 2 videos']]);
+      await page.keyboard.press(key);
+      check(t(`${key} on Undo goes back to the videos`), [await focused(page), await page.locator('[data-ch]').filter({ visible: true }).count()], [then, count]);
+      if (key === 'Enter') check(t('Undo says so once'), await told(page), ['Channel shown: Alpha, 2 videos']);
+      await page.context().close();
+    }
+
+    // With the mouse the focus isn't moved.
+    page = await open(url, html);
+    await page.hover('[data-ch="one"]');
+    await page.click('[data-ch="one"] > .yt-grid-hide');
+    check(t('a mouse click moves no focus to another card'), await page.evaluate(() => document.activeElement.matches('.yt-grid-hide') && document.activeElement.getClientRects().length > 0), false);
+    await page.context().close();
+  }));
+
+  // The number, once, however the cards arrive.
+  const old = (n, from = 0) => Array.from({ length: n }, (_, i) => rowCard('3y ago', from + i)).join('');
+  let page = await open(ROW_URL, pageOf(old(3) + rowCard('1h ago', 90), false));
+  const press = async (name) => { await page.getByRole('button', { name, exact: true }).focus(); await page.keyboard.press('Enter'); };
+  await told(page);
+  await press('Week');
+  check('a limit: the number once', await told(page), ['3 videos hidden']);
+  check('which limit is on can be read', await page.getByRole('button', { name: 'Week', exact: true, pressed: true }).count(), 1);
+  await press('Show hidden videos');
+  check('Show: the number once, and the focus stays', [await told(page), await focused(page)], [['3 older videos shown'], 'Hide older videos']);
+  await press('Hide older videos');
+  check('Hide: the number once', await told(page), ['3 videos hidden']);
+  await page.evaluate(async (cards) => {
+    for (const html of cards) {
+      document.querySelector('ytd-item-section-renderer > #contents').insertAdjacentHTML('beforeend', html);
+      await new Promise((done) => setTimeout(done, 60));
+    }
+  }, Array.from({ length: 12 }, (_, i) => old(1, 20 + i)));
+  check('twelve cards, one after another: one message', await told(page), ['15 videos hidden']);
+  await page.evaluate((html) => document.querySelector('ytd-item-section-renderer > #contents').insertAdjacentHTML('beforeend', html), rowCard('2h ago', 60));
+  check('a video that stays: no message', await told(page), []);
+  await press('Any');
+  check('Any: says that nothing is hidden', await told(page), ['No videos hidden']);
+  await press('Year');
+  await page.evaluate(() => {
+    history.pushState({}, '', '/watch?v=x');
+    document.querySelector('ytd-search').remove();
+    document.dispatchEvent(new Event('yt-navigate-finish'));
+  });
+  check('leaving the page: no message', await told(page), []);
+  const { nodes } = await (await page.context().newCDPSession(page)).send('Accessibility.getFullAXTree');
+  check('the messages are where a screen reader finds them', nodes.some((n) => !n.ignored && n.role?.value === 'status'), true);
+  await page.context().close();
+
+  page = await open(ROW_URL, pageOf(rowCard('3d ago', 1), false), { minAgeDays: 30 });
+  await told(page);
+  await press('Week');
+  check('a limit that turns another off says so', await told(page), ['No videos hidden. Turned off: hide newer than 1 month']);
+  await page.context().close();
+
+  // A channel tab, where the row leaves with the last hidden video.
+  for (const [name, [kind, address]] of Object.entries(CHANNEL_PAGES)) {
+    page = await open('https://www.youtube.com' + address, channelPage(kind, ['1h ago', '3y ago']), { maxAgeDays: 7 });
+    await told(page);
+    await press('Any');
+    check(`${name}: Any takes the row away, and the focus goes to the first video`, [await focused(page), await told(page)], ['C0000000000', ['No videos hidden']]);
+    await page.context().close();
+  }
+
+  // Contrast in both themes, at rest and pointed at. Hide sits on the card, so on the page's colour.
+  for (const dark of [false, true]) {
+    const base = dark ? [15, 15, 15] : [255, 255, 255];
+    const theme = dark ? 'dark' : 'light';
+    page = await open(ROW_URL, pageOf(A11Y_CARDS.map((c) => CHANNEL_KINDS['signed-in.html'](...c)).join('') + old(1), false, dark), { maxAgeDays: 45, minAgeDays: 1 });
+    await page.getByRole('button', { name: 'Show hidden videos' }).click();
+    enough(`${theme}: the row`, await lowestContrast(page, '.yt-grid-ages > :not([hidden])', base));
+    for (const button of await page.locator('.yt-grid-ages button:visible').all()) {
+      await button.hover();
+      enough(`${theme}: ${await button.textContent()}, pointed at`, await lowestContrast(page, '.yt-grid-ages button:hover', base));
+    }
+    for (const [on, colour] of [['white', [255, 255, 255]], ['black', [0, 0, 0]]]) {
+      enough(`${theme}: Hide and Hide channel on ${on}`, await lowestContrast(page, '.yt-grid-hide, .yt-grid-hide-channel', colour));
+    }
+    await page.focus('[data-ch="one"] > .yt-grid-hide-channel');
+    await page.keyboard.press('Enter');
+    enough(`${theme}: Undo, focused`, await lowestContrast(page, '.yt-grid-undo span, .yt-grid-undo button', base));
+    await page.hover('.yt-grid-undo button');
+    enough(`${theme}: Undo, pointed at`, await lowestContrast(page, '.yt-grid-undo button:hover', base));
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `a11y-${theme}.png`) });
+    await page.context().close();
+  }
+
+  // The popup, with everything in it open.
+  const p = await (await browser.newContext({ viewport: { width: 264, height: 600 } })).newPage();
+  const html = fs.readFileSync(path.join(ROOT, 'popup.html'), 'utf8').replace(/<script.*<\/script>/, '');
+  await p.route('https://popup.test/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: html }));
+  await p.addInitScript(() => {
+    window.sync = { maxAgeDays: 45, minAgeDays: 2, hideWatched: true };
+    window.local = { hiddenVideos: ['v1', 'v2'], hiddenChannels: ['Alpha', 'Beta', 'Gamma'].map((name) => ({ id: '@' + name, name })) };
+    const area = (data) => ({ get: (d, cb) => cb({ ...d, ...data }), set: (o, cb) => { Object.assign(data, o); cb(); } });
+    window.chrome = { storage: { sync: area(window.sync), local: area(window.local) } };
+  });
+  await goTo(p, 'https://popup.test/');
+  await p.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'popup.js'), 'utf8') });
+  await p.evaluate(() => document.dispatchEvent(new Event('DOMContentLoaded')));
+  const total = await p.evaluate(() => [...document.querySelectorAll('input, select, button, a')].filter((el) => el.getClientRects().length).length);
+  const stops = [];
+  for (let i = 0; i < 60; i++) {
+    await p.keyboard.press('Tab');
+    const stop = await p.evaluate(() => {
+      const el = document.activeElement;
+      if (el === document.body) return null;
+      const s = getComputedStyle(el), r = el.getBoundingClientRect();
+      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return { id: el.id || el.textContent, ring: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2, seen: el === top || el.contains(top) };
+    });
+    if (!stop) break;
+    stops.push(stop);
+  }
+  check('popup: Tab reaches every control', [stops.length, new Set(stops.map((s) => s.id)).size >= total - 2], [total, true]);
+  check('popup: each shows the focus, not under the sticky heading', stops.filter((s) => !s.ring || !s.seen), []);
+  const { nodes: tree } = await (await p.context().newCDPSession(p)).send('Accessibility.getFullAXTree');
+  const controls = tree.filter((n) => !n.ignored && ['spinbutton', 'combobox', 'checkbox', 'button', 'link'].includes(n.role?.value));
+  check('popup: every control has a name of its own', [controls.length, controls.filter((n) => !n.name?.value).length, new Set(controls.map((n) => n.name.value)).size], [total, 0, total]);
+  check('popup: checkboxes say if they are on', controls.filter((n) => n.role.value === 'checkbox')
+    .map((n) => n.properties.find((q) => q.name === 'checked')?.value.value), ['false', 'false', 'false', 'true']);
+  enough('popup: contrast', await lowestContrast(p, 'h1, h2, legend, label, .hint, button, .support a', [255, 255, 255]));
+  await p.focus('#hideShorts');
+  await p.keyboard.press('Space');
+  await p.focus('#save');
+  await p.keyboard.press('Enter');
+  check('popup: Space ticks, Enter saves, and it says so', [await p.evaluate(() => window.sync.hideShorts), await p.getByRole('status').first().textContent()], [true, 'Saved']);
+  enough('popup: contrast of "Saved"', await lowestContrast(p, '#status', [255, 255, 255]));
+  await p.selectOption('#agePreset', '0');
+  await p.focus('#agePreset');
+  await p.keyboard.press('End');
+  check('popup: the arrow keys can pass Custom', await p.evaluate(() => [document.activeElement.id, document.getElementById('agePreset').value, document.getElementById('customAge').hidden]), ['agePreset', 'custom', false]);
+  const now = () => p.evaluate(() => [document.activeElement.getAttribute('aria-label') || document.activeElement.textContent, document.getElementById('spoken').textContent]);
+  await p.focus('#unhide');
+  await p.keyboard.press('Enter');
+  check('popup: Unhide all videos keeps the focus', [await now(), await p.locator('#unhide').getAttribute('aria-disabled')], [['Unhide all videos', 'No videos hidden'], 'true']);
+  enough('popup: contrast of the button when there is nothing to unhide', await lowestContrast(p, '#unhide', [255, 255, 255]));
+  await p.getByRole('button', { name: 'Unhide Beta' }).focus();
+  await p.keyboard.press('Enter');
+  check('popup: Unhide goes on to the next channel', await now(), ['Unhide Gamma', 'Unhidden: Beta. 2 hidden channels left']);
+  await p.keyboard.press('Enter');
+  check('popup: from the last one, back one', await now(), ['Unhide Alpha', 'Unhidden: Gamma. 1 hidden channel left']);
+  await p.keyboard.press('Enter');
+  check('popup: none left, to the heading', await now(), ['Hidden channels', 'Unhidden: Alpha. No hidden channels left']);
+  return results;
+}
+
 async function main() {
   const { chromium } = resolvePlaywright();
   const launch = () => chromium.launch({ headless: true, executablePath: CHROME });
@@ -2349,6 +2613,13 @@ async function main() {
     checks++;
     console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
     if (!r.ok) failures.push(`the row on channel pages: ${r.test}: expected ${r.expect}, got ${r.got}`);
+  }
+
+  console.log('\nkeyboard, names, announcements and contrast');
+  for (const r of await alone(checkAccessibility)) {
+    checks++;
+    console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
+    if (!r.ok) failures.push(`accessibility: ${r.test}: expected ${r.expect}, got ${r.got}`);
   }
 
   console.log('\nmany results');

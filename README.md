@@ -65,6 +65,12 @@ nothing hidden there is no row. If every video loaded so far is hidden, the row 
 - Support and questions: <https://owensappliedthinking.com/tools/search-grid/>
 - Privacy policy: <https://owensappliedthinking.com/tools/search-grid/privacy/>
 
+**Keyboard, screen readers and contrast.** `npm test` checks, on made-up pages in Chrome,
+that Tab reaches every control in the popup and on the page, that each shows the focus and
+has a name and state, that hiding something doesn't lose your place, that the number of
+hidden videos is announced once, and that text contrast is at least 4.5:1 in YouTube's light
+and dark themes. It hasn't been tried with a real screen reader, or by keyboard on live YouTube.
+
 **Privacy in one line:** it collects nothing, sends nothing anywhere, and
 asks only for permission to save its own settings and the lists of
 videos and channels you hid, in your browser.
