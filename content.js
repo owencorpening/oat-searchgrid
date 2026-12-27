@@ -362,6 +362,46 @@ const AGE_LANGUAGES = {
     shape: /^(?:streaming\s+)?(\d+)\s+(\S+)(?:\s+yang)?\s+lalu$/i,
     units: ['dtk detik', 'mnt menit', 'jam', 'h hari', 'mgg minggu', 'bln bulan', 'thn tahun'],
   },
+  ko: {
+    shape: /^(?:스트리밍\s+시간:\s*)?(\d+)\s*(\S+)\s*전$/,
+    units: ['초', '분', '시간', '일', '주', '개월', '년'],
+  },
+  ru: {
+    shape: /^(?:трансляция\s+закончилась\s+)?(\d+)\s+(\S+)\s+назад$/i,
+    units: ['сек. секунду секунды секунд', 'мин. минуту минуты минут', 'ч час часа часов', 'дн. день дня дней',
+      'нед. неделю недели недель', 'мес. месяц месяца месяцев', 'г. л. год года лет'],
+  },
+  it: {
+    shape: /^(?:trasmesso\s+in\s+streaming\s+)?(\d+)\s+(\S+)\s+fa$/i,
+    units: ['sec. secondo secondi', 'min minuto minuti', 'h ora ore', 'g gg giorno giorni',
+      'sett. settimana settimane', 'mese mesi', 'anno anni'],
+  },
+  tr: {
+    shape: /^(\d+)\s+(\S+)\s+önce(?:\s+yayınlandı)?$/i,
+    units: ['sn. saniye', 'dk. dakika', 'sa. saat', 'gün', 'hf. hafta', 'ay', 'yıl'],
+  },
+  vi: {
+    shape: /^(?:phát\s+trực\s+tiếp\s+)?(\d+)\s+(\S+)\s+trước$/i,
+    units: ['giây', 'phút', 'giờ', 'ngày', 'tuần', 'tháng', 'năm'],
+  },
+  // Arabic writes one and two as words, with no digit. On cards, three to ten
+  // months start with خلال ("within"), as in the Unicode data; nothing else does.
+  ar: {
+    shape: /^(?:تم\s+البث\s+)?(?:قبل|خلال(?=\s+\d+\s+أشهر$))\s+(?:(\d+)\s+)?(\S+(?:\s+واحدة?)?)$/,
+    units: ['ثانية ثوانٍ ثوانِ', 'دقيقة دقائق', 'ساعة ساعات', 'يوم يومًا أيام', 'أسبوع أسبوعًا أسابيع',
+      'شهر شهرًا أشهر', 'سنة سنوات'],
+    one: ['ثانية واحدة', 'دقيقة واحدة', 'ساعة واحدة', 'يوم واحد', 'أسبوع واحد', 'شهر واحد', 'سنة واحدة'],
+    two: ['ثانيتين', 'دقيقتين', 'ساعتين', 'يومين', 'أسبوعين', 'شهرين', 'سنتين'],
+  },
+  pl: {
+    shape: /^(?:transmisja\s+odbyła\s+się\s+)?(\d+)\s+(\S+)\s+temu$/i,
+    units: ['sek. sekundę sekundy sekund', 'min minutę minuty minut', 'godz. godzinę godziny godzin', 'dzień dnia dni',
+      'tydz. tyg. tydzień tygodnia tygodnie tygodni', 'mies. miesiąc miesiąca miesiące miesięcy', 'rok roku lata lat'],
+  },
+  nl: {
+    shape: /^(?:gestreamd:\s*)?(\d+)\s+(\S+)\s+geleden$/i,
+    units: ['sec. seconde seconden', 'min. minuut minuten', 'uur', 'dag dgn dagen', 'week weken', 'maand maanden', 'jaar'],
+  },
 };
 
 // How a finished stream's age differs from a plain one, by page language: the
@@ -376,6 +416,14 @@ const STREAM_WORDS = {
   hi: /\sस्ट्रीम\s+किया\s+गया$/,
   ja: /配信済み$/,
   id: /^streaming\s/i,
+  ko: /^스트리밍\s+시간:/,
+  ru: /^трансляция\s/i,
+  it: /^trasmesso\s/i,
+  tr: /\syayınlandı$/i,
+  vi: /^phát\s/i,
+  ar: /^تم\s+البث\s/,
+  pl: /^transmisja\s/i,
+  nl: /^gestreamd:/i,
 };
 
 function isPastStream(text, language = pageLanguage()) {
@@ -384,9 +432,16 @@ function isPastStream(text, language = pageLanguage()) {
 
 function ageInOtherLanguage(text, language) {
   if (!Object.hasOwn(AGE_LANGUAGES, language)) return null;
-  const { shape, units } = AGE_LANGUAGES[language];
+  const { shape, units, one, two } = AGE_LANGUAGES[language];
   const m = text.normalize('NFC').trim().match(shape);
   if (!m) return null;
+  if (m[1] === undefined) { // no digit: one or two, in a language that has words for them
+    const words = m[2].replace(/\s+/, ' ');
+    for (const [i, forms] of [one, two].entries()) {
+      if (forms.includes(words)) return (i + 1) * UNIT_MINUTES[forms.indexOf(words)];
+    }
+    return null;
+  }
   const unit = units.findIndex((words) => words.split(' ').includes(m[2].toLowerCase()));
   return unit === -1 ? null : parseInt(m[1], 10) * UNIT_MINUTES[unit];
 }
@@ -417,7 +472,7 @@ function lengthOf(renderer) {
 
 // How a view count is written, by page language. English "28K", "3.6M" and
 // "223" were seen on a live signed-out search (2026-12-24), and "2.3K views" on
-// Shorts there. The others were seen on YouTube on 2026-12-25; what still comes
+// Shorts there. The others were seen on YouTube on 2026-12-25 and 27; what still comes
 // only from CLDR 48.0.0 is in docs/views-by-language.md. Cards show the short
 // units with no word for "views". The long units ("mille", "Millionen") and the
 // words were seen in the aria-label and on Shorts, and are read in case YouTube
@@ -431,6 +486,16 @@ const VIEW_LANGUAGES = {
   hi: { units: { 'हज़ार': 1e3, 'लाख': 1e5, 'क॰': 1e7, 'करोड़': 1e7, 'अ॰': 1e9 }, words: 'व्यू' },
   ja: { units: { '万': 1e4, '億': 1e8 }, words: '回視聴' },
   id: { units: { rb: 1e3, ribu: 1e3, jt: 1e6, juta: 1e6, m: 1e9 }, words: 'x ditonton' },
+  ko: { units: { '천': 1e3, '만': 1e4, '억': 1e8 }, before: '조회수', words: '회' },
+  ru: { units: { 'тыс.': 1e3, 'тысяча': 1e3, 'тысячи': 1e3, 'тысяч': 1e3, 'млн': 1e6, 'миллион': 1e6, 'миллиона': 1e6,
+    'миллионов': 1e6, 'млрд': 1e9, 'миллиард': 1e9, 'миллиарда': 1e9, 'миллиардов': 1e9 }, words: 'просмотр(?:а|ов)?' },
+  it: { units: { k: 1e3, mila: 1e3, mln: 1e6, milione: 1e6, milioni: 1e6, mld: 1e9, miliardo: 1e9, miliardi: 1e9 }, words: 'visualizzazion[ei]' },
+  tr: { units: { b: 1e3, bin: 1e3, mn: 1e6, milyon: 1e6, mr: 1e9, milyar: 1e9 }, words: 'görüntüleme' },
+  vi: { units: { n: 1e3, 'nghìn': 1e3, tr: 1e6, 'triệu': 1e6, t: 1e9, 'tỷ': 1e9 }, words: 'lượt xem' },
+  ar: { units: { 'ألف': 1e3, 'آلاف': 1e3, 'مليون': 1e6, 'ملايين': 1e6, 'مليار': 1e9 }, words: 'مشاهدة|مشاهدات' },
+  pl: { units: { 'tys.': 1e3, 'tysiąc': 1e3, 'tysiąca': 1e3, 'tysiące': 1e3, 'tysięcy': 1e3, mln: 1e6, milion: 1e6, miliona: 1e6,
+    miliony: 1e6, 'milionów': 1e6, mld: 1e9, miliard: 1e9, miliarda: 1e9, miliardy: 1e9, 'miliardów': 1e9 }, words: 'wyświetle(?:nie|nia|ń)' },
+  nl: { units: { k: 1e3, duizend: 1e3, 'mln.': 1e6, miljoen: 1e6, 'mld.': 1e9, miljard: 1e9 }, words: 'weergaven?' },
 };
 
 // Reads "1.2K", "3M", "1,234", "1 view" or "No views". Returns null if the text
@@ -438,10 +503,11 @@ const VIEW_LANGUAGES = {
 // bare number, which could be something else, such as a channel's name.
 function viewsInText(text, language = pageLanguage()) {
   if (!Object.hasOwn(VIEW_LANGUAGES, language)) return null;
-  const { units, words } = VIEW_LANGUAGES[language];
+  const { units, words, before = '' } = VIEW_LANGUAGES[language]; // "before" is a word ahead of the number
   const whole = text.normalize('NFC').trim().toLowerCase();
   if (language === 'en' && whole === 'no views') return { count: 0, named: true };
-  const bare = whole.replace(new RegExp(`\\s*(?:de\\s+)?(?:${words.normalize('NFC')})$`), '');
+  const bare = whole.replace(new RegExp(`\\s*(?:d[ei]\\s+)?(?:${words.normalize('NFC')})$`), '')
+    .replace(new RegExp(`^${before.normalize('NFC')}\\s*`), '');
   const m = bare.match(/^(\d[\d.,\s]*?)\s*([^\d.,\s]\S*)?$/);
   if (!m) return null;
   const unitName = Object.keys(units).find((u) => u.normalize('NFC') === m[2]);

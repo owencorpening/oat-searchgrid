@@ -76,6 +76,29 @@ Not seen: a video as a bare `yt-lockup-view-model` in a search, which the tests
 cover from an earlier layout; the home page, which is empty when signed out; and
 anything signed in.
 
+## Eight more languages
+
+Checked 2026-12-27 on the pages listed in
+[ages-by-language.md](ages-by-language.md#eight-more-languages). Each card's short
+count had to fit the exact count in its label, and the English card of the same
+video. About 2,800 counts, no misreading. (Twice YouTube itself gave a different
+count for a video in another language.)
+
+| | Korean | Russian | Italian | Turkish | Vietnamese | Arabic | Polish | Dutch |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| None | not seen | not seen | 0 | not seen | 0 | 0 | 0 | not seen |
+| Thousands | 1.3천; 6.1만 | 1,6 тыс. | 1,6K | 8,4 B | 8,4 N | 1.6 ألف; 3 آلاف | 1,6 tys. | 6,7K |
+| Millions | 144만 | 1,4 млн | 1,6 Mln | 1,4 Mn | 1,4 Tr | 1.4 مليون | 1,4 mln | 4,5 mln. |
+| Billions | 12억 | 1 млрд | 1,8 Mld | 1 Mr | 1,4 T | 1.4 مليار | 3,3 mld | 3,3 mld. |
+| Label | 조회수 1,347회 | 1 619 просмотров | 1638 visualizzazioni | 8.449 görüntüleme | 8.449 lượt xem | 1,619 مشاهدة | 1638 wyświetleń | 6.755 weergaven |
+
+- **"B" is a thousand in Turkish**, not a billion, and "T" is a billion in Vietnamese.
+- Labels also write the unit out ("11 миллионов просмотров", "1,3 tysiąca wyświetleń").
+  Those are read too. Billions written out come only from CLDR.
+- Not read: labels with no digit, such as Italian "mille visualizzazioni" and
+  "Nessuna visualizzazione". The cards say "1K" and "0" for these.
+- Shorts weren't looked at in these languages.
+
 ## Still only from the standard, or not seen
 
 - Spanish "mil" on a card, "vista(s)", and pages in es-419, es-US, pt-PT and fr-CA.

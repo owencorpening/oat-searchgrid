@@ -63,6 +63,39 @@ past streams of @NASA. The page `lang` is `en-GB` or `en-IN`.
 - "wk" and "yr" are read only on `en-GB` and `en-IN` pages. The rest were already
   read on every English page. In US English YouTube writes "2w ago" and "1y ago".
 
+## Eight more languages
+
+Checked 2026-12-27, signed out, with `hl=` set to each and `gl=US`: the texts in the
+page data of nineteen pages per language (searches for "news", "documentary",
+"stream" and music, recent uploads, and the videos or past streams of @aajtak,
+@veritasium, @NASA, @SpaceX, @mitocw and @LinusTechTips). The same pages were
+read in English, and where a video was in both, the two ages had to agree:
+about 4,000 comparisons, no misreading. Then a search for "news" was opened in
+Chrome in each language with Search Grid on it: it read the age and the views of
+all 138 video cards.
+
+Short / long. **C** means only from CLDR 48.0.0. Every text seen matched it.
+
+| | Korean | Russian | Italian | Turkish | Vietnamese | Arabic | Polish | Dutch |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Page `lang` | ko-KR | ru-RU | it-IT | tr-TR | vi-VN | ar | pl-PL | nl-NL |
+| Pattern | N… 전 | N … назад | N … fa | N … önce | N … trước | قبل N … | N … temu | N … geleden |
+| Second (**C**) | 초 | сек. / секунд | sec. / secondi | sn. / saniye | giây | ثانية, ثوانٍ | sek. / sekund | sec. / seconden |
+| Minute | 분 | мин. / минут | min / minuti | dk. / dakika | phút | دقيقة, دقائق | min / minut | min. / minuten |
+| Hour | 시간 | ч / часов | h / ore | sa. / saat | giờ | ساعة, ساعات | godz. / godzin | uur |
+| Day | 일 | дн. / дней | g, gg / giorni | gün | ngày | يومًا, أيام | dzień, dni | dag, dgn / dagen |
+| Week | 주 | нед. / недели | sett. / settimane | hf. / hafta | tuần | أسابيع | tyg. (one: tydz., **C**) / tygodnie | week, weken |
+| Month | 개월 | мес. / месяцев | mese, mesi | ay | tháng | شهرًا, أشهر | mies. / miesięcy | maand, maanden |
+| Year | 년 | г., л. / год, лет | anno, anni | yıl | năm | سنة, سنوات | rok, lata, lat | jaar |
+| Finished stream | 스트리밍 시간: … | Трансляция закончилась … | Trasmesso in streaming … | … yayınlandı | Phát trực tiếp … | تم البث … | Transmisja odbyła się … | Gestreamd: … |
+
+- **Arabic writes one and two as words, with no digit**: قبل يوم واحد is one day and
+  قبل يومين is two. For three to ten months, cards say خلال ("within") where the
+  label says قبل ("before"): خلال 6 أشهر. That is what CLDR has too. Only months are
+  read with خلال. Digits were 0-9 with `gl=` set to US, EG, SA, AE and MA.
+- Other plural forms that didn't turn up are from CLDR.
+- Premieres in these languages weren't seen, so they aren't read.
+
 ## Look-alikes
 
 - "m" is a month in Spanish ("hace 3 m") and "m." is a month in French, but the

@@ -673,6 +673,109 @@ const LANGUAGES = {
     ['3 months ago', ['3 bln lalu', '3 bulan yang lalu'], ['Streaming 3 bln lalu']],
     ['4 years ago', ['4 thn lalu', '4 tahun yang lalu'], ['Streaming 4 thn lalu']],
   ], no: ['11 rb', '29 sedang menonton', 'Tayang 28/12/26, 03.00', '3 m lalu', '3 d lalu'] },
+  ko: { pages: ['ko-KR'], ages: [
+    ['16 seconds ago', ['16초 전'], []],
+    ['3 minutes ago', ['3분 전', '3 분 전'], ['스트리밍 시간: 3분 전', '스트리밍 시간: 3 분 전']],
+    ['7 hours ago', ['7시간 전'], ['스트리밍 시간: 7시간 전']],
+    ['3 days ago', ['3일 전'], ['스트리밍 시간: 3일 전']],
+    ['2 weeks ago', ['2주 전'], ['스트리밍 시간: 2주 전']],
+    ['3 months ago', ['3개월 전'], ['스트리밍 시간: 3개월 전']],
+    ['4 years ago', ['4년 전'], ['스트리밍 시간: 4년 전']],
+  ], no: ['1103만', '117명 시청 중', '23명 대기 중', '예정일: 26. 12. 28. 3:00', '3월 전', '스트리밍 시간:', '3일 전 경기'] },
+  ru: { pages: ['ru-RU'], ages: [
+    ['16 seconds ago', ['16 сек. назад', '16 секунд назад'], []],
+    ['1 minute ago', ['1 мин. назад', '1 минуту назад'], ['Трансляция закончилась 1 мин. назад', 'Трансляция закончилась 1 минуту назад']],
+    ['3 minutes ago', ['3 мин. назад', '3 минуты назад'], ['Трансляция закончилась 3 мин. назад', 'Трансляция закончилась 3 минуты назад']],
+    ['7 hours ago', ['7 ч назад', '7 часов назад'], ['Трансляция закончилась 7 ч назад', 'Трансляция закончилась 7 часов назад']],
+    ['1 day ago', ['1 дн. назад', '1 день назад'], ['Трансляция закончилась 1 дн. назад', 'Трансляция закончилась 1 день назад']],
+    ['3 days ago', ['3 дн. назад', '3 дня назад'], ['Трансляция закончилась 3 дн. назад', 'Трансляция закончилась 3 дня назад']],
+    ['2 weeks ago', ['2 нед. назад', '2 недели назад'], ['Трансляция закончилась 2 нед. назад', 'Трансляция закончилась 2 недели назад']],
+    ['3 months ago', ['3 мес. назад', '3 месяца назад'], ['Трансляция закончилась 3 мес. назад', 'Трансляция закончилась 3 месяца назад']],
+    ['1 year ago', ['1 г. назад', '1 год назад'], ['Трансляция закончилась 1 г. назад', 'Трансляция закончилась 1 год назад']],
+    ['4 years ago', ['4 г. назад', '4 года назад'], ['Трансляция закончилась 4 г. назад', 'Трансляция закончилась 4 года назад']],
+    ['8 years ago', ['8 л. назад', '8 лет назад'], ['Трансляция закончилась 8 л. назад', 'Трансляция закончилась 8 лет назад']],
+  ], no: ['1,6\u00a0тыс.', 'Зрителей: 117', 'Планируемая дата публикации: 28.12.2026, 03:00', '3 м назад', 'Трансляция закончилась', 'Премьера состоялась 3 дн. назад'] },
+  it: { pages: ['it-IT'], ages: [
+    ['16 seconds ago', ['16 sec. fa', '16 secondi fa'], []],
+    ['3 minutes ago', ['3 min fa', '3 minuti fa'], ['Trasmesso in streaming 3 min fa', 'Trasmesso in streaming 3 minuti fa']],
+    ['7 hours ago', ['7 h fa', '7 ore fa'], ['Trasmesso in streaming 7 h fa', 'Trasmesso in streaming 7 ore fa']],
+    ['1 day ago', ['1 g fa', '1 giorno fa'], ['Trasmesso in streaming 1 g fa', 'Trasmesso in streaming 1 giorno fa']],
+    ['3 days ago', ['3 gg fa', '3 giorni fa'], ['Trasmesso in streaming 3 gg fa', 'Trasmesso in streaming 3 giorni fa']],
+    ['2 weeks ago', ['2 sett. fa', '2 settimane fa'], ['Trasmesso in streaming 2 sett. fa', 'Trasmesso in streaming 2 settimane fa']],
+    ['1 month ago', ['1 mese fa'], ['Trasmesso in streaming 1 mese fa']],
+    ['3 months ago', ['3 mesi fa'], ['Trasmesso in streaming 3 mesi fa']],
+    ['1 year ago', ['1 anno fa'], ['Trasmesso in streaming 1 anno fa']],
+    ['4 years ago', ['4 anni fa'], ['Trasmesso in streaming 4 anni fa']],
+  ], no: ['1,6\u00a0Mln', '117 spettatori', '23 in attesa', 'Programmato per il giorno 28/12/26, 03:00', '3 m fa', 'Trasmesso in streaming'] },
+  tr: { pages: ['tr-TR'], ages: [
+    ['16 seconds ago', ['16 sn. önce', '16 saniye önce'], []],
+    ['3 minutes ago', ['3 dk. önce', '3 dakika önce'], ['3 dk. önce yayınlandı', '3 dakika önce yayınlandı']],
+    ['7 hours ago', ['7 sa. önce', '7 saat önce'], ['7 sa. önce yayınlandı', '7 saat önce yayınlandı']],
+    ['3 days ago', ['3 gün önce'], ['3 gün önce yayınlandı']],
+    ['2 weeks ago', ['2 hf. önce', '2 hafta önce'], ['2 hf. önce yayınlandı', '2 hafta önce yayınlandı']],
+    ['3 months ago', ['3 ay önce'], ['3 ay önce yayınlandı']],
+    ['4 years ago', ['4 yıl önce'], ['4 yıl önce yayınlandı']],
+  ], no: ['8,4\u00a0B', '117 kullanıcı izliyor', '23 kullanıcı bekliyor', '28.12.2026 03:00 tarihi için planlandı', '3 s önce', 'yayınlandı'] },
+  vi: { pages: ['vi-VN'], ages: [
+    ['16 seconds ago', ['16 giây trước'], []],
+    ['3 minutes ago', ['3 phút trước'], ['Phát trực tiếp 3 phút trước']],
+    ['7 hours ago', ['7 giờ trước'], ['Phát trực tiếp 7 giờ trước']],
+    ['3 days ago', ['3 ngày trước', '3 nga\u0300y trước'], ['Phát trực tiếp 3 ngày trước', 'Phát trực tiếp 3 nga\u0300y trước']],
+    ['2 weeks ago', ['2 tuần trước'], ['Phát trực tiếp 2 tuần trước']],
+    ['3 months ago', ['3 tháng trước'], ['Phát trực tiếp 3 tháng trước']],
+    ['4 years ago', ['4 năm trước'], ['Phát trực tiếp 4 năm trước']],
+  ], no: ['1,4\u00a0Tr', '117 người đang xem', '23 đang chờ', 'Đã lên lịch xuất bản vào 03:00 28/12/26', '3 nam trước', 'Phát trực tiếp'] },
+  ar: { pages: ['ar'], ages: [
+    ['16 seconds ago', ['قبل 16 ثانية'], []],
+    ['1 minute ago', ['قبل دقيقة واحدة'], ['تم البث قبل دقيقة واحدة']],
+    ['2 minutes ago', ['قبل دقيقتين'], ['تم البث قبل دقيقتين']],
+    ['3 minutes ago', ['قبل 3 دقائق'], ['تم البث قبل 3 دقائق']],
+    ['52 minutes ago', ['قبل 52 دقيقة'], ['تم البث قبل 52 دقيقة']],
+    ['1 hour ago', ['قبل ساعة واحدة'], ['تم البث قبل ساعة واحدة']],
+    ['2 hours ago', ['قبل ساعتين'], ['تم البث قبل ساعتين']],
+    ['7 hours ago', ['قبل 7 ساعات'], ['تم البث قبل 7 ساعات']],
+    ['11 hours ago', ['قبل 11 ساعة'], ['تم البث قبل 11 ساعة']],
+    ['1 day ago', ['قبل يوم واحد', 'قبل يوم\u00a0واحد'], ['تم البث قبل يوم واحد', 'تم البث قبل يوم\u00a0واحد']],
+    ['2 days ago', ['قبل يومين'], ['تم البث قبل يومين']],
+    ['3 days ago', ['قبل 3 أيام'], ['تم البث قبل 3 أيام']],
+    ['12 days ago', ['قبل 12 يومًا'], ['تم البث قبل 12 يومًا']],
+    ['1 week ago', ['قبل أسبوع واحد'], ['تم البث قبل أسبوع واحد']],
+    ['2 weeks ago', ['قبل أسبوعين'], ['تم البث قبل أسبوعين']],
+    ['3 weeks ago', ['قبل 3 أسابيع'], ['تم البث قبل 3 أسابيع']],
+    ['1 month ago', ['قبل شهر واحد'], ['تم البث قبل شهر واحد']],
+    ['2 months ago', ['قبل شهرين'], ['تم البث قبل شهرين']],
+    ['3 months ago', ['خلال 3 أشهر', 'قبل 3 أشهر'], ['تم البث خلال 3 أشهر', 'تم البث قبل 3 أشهر']],
+    ['11 months ago', ['قبل 11 شهرًا'], ['تم البث قبل 11 شهرًا']],
+    ['1 year ago', ['قبل سنة واحدة'], ['تم البث قبل سنة واحدة']],
+    ['2 years ago', ['قبل سنتين'], ['تم البث قبل سنتين']],
+    ['4 years ago', ['قبل 4 سنوات'], ['تم البث قبل 4 سنوات']],
+    ['12 years ago', ['قبل 12 سنة'], ['تم البث قبل 12 سنة']],
+  ], no: ['1.6\u00a0ألف', '117 مشاهد حاليًا', 'عدد منتظري البث المباشر: 23', 'سيتم بثّه مباشرةً في 28\u200f/12\u200f/2026، 3:00', 'خلال 3 أيام', 'خلال شهرين', 'قبل يوم', 'قبل 3', 'قبل 3 أشهر واحد', 'تم البث'] },
+  pl: { pages: ['pl-PL'], ages: [
+    ['16 seconds ago', ['16 sek. temu', '16 sekund temu'], []],
+    ['3 minutes ago', ['3 min temu', '3 minuty temu'], ['Transmisja odbyła się 3 min temu', 'Transmisja odbyła się 3 minuty temu']],
+    ['7 hours ago', ['7 godz. temu', '7 godzin temu'], ['Transmisja odbyła się 7 godz. temu', 'Transmisja odbyła się 7 godzin temu']],
+    ['1 day ago', ['1 dzień temu'], ['Transmisja odbyła się 1 dzień temu']],
+    ['3 days ago', ['3 dni temu'], ['Transmisja odbyła się 3 dni temu']],
+    ['1 week ago', ['1 tydz. temu', '1 tydzień temu'], ['Transmisja odbyła się 1 tydz. temu', 'Transmisja odbyła się 1 tydzień temu']],
+    ['2 weeks ago', ['2 tyg. temu', '2 tygodnie temu'], ['Transmisja odbyła się 2 tyg. temu', 'Transmisja odbyła się 2 tygodnie temu']],
+    ['3 months ago', ['3 mies. temu', '3 miesiące temu'], ['Transmisja odbyła się 3 mies. temu', 'Transmisja odbyła się 3 miesiące temu']],
+    ['1 year ago', ['1 rok temu'], ['Transmisja odbyła się 1 rok temu']],
+    ['4 years ago', ['4 lata temu'], ['Transmisja odbyła się 4 lata temu']],
+    ['5 years ago', ['5 lat temu'], ['Transmisja odbyła się 5 lat temu']],
+  ], no: ['1,6\u00a0tys.', '117 oglądających', 'Oczekujący:\u00a023', 'Zaplanowany na 28.12.2026, 03:00', '3 m temu', 'Transmisja odbyła się'] },
+  nl: { pages: ['nl-NL'], ages: [
+    ['16 seconds ago', ['16 sec. geleden', '16 seconden geleden'], []],
+    ['3 minutes ago', ['3 min. geleden', '3 minuten geleden'], ['Gestreamd: 3 min. geleden', 'Gestreamd: 3 minuten geleden']],
+    ['7 hours ago', ['7 uur geleden'], ['Gestreamd: 7 uur geleden']],
+    ['1 day ago', ['1 dag geleden'], ['Gestreamd: 1 dag geleden']],
+    ['3 days ago', ['3 dgn geleden', '3 dagen geleden'], ['Gestreamd: 3 dgn geleden', 'Gestreamd: 3 dagen geleden']],
+    ['1 week ago', ['1 week geleden'], ['Gestreamd: 1 week geleden']],
+    ['2 weeks ago', ['2 weken geleden'], ['Gestreamd: 2 weken geleden']],
+    ['1 month ago', ['1 maand geleden'], ['Gestreamd: 1 maand geleden']],
+    ['3 months ago', ['3 maanden geleden'], ['Gestreamd: 3 maanden geleden']],
+    ['4 years ago', ['4 jaar geleden'], ['Gestreamd: 4 jaar geleden']],
+  ], no: ['4,5\u00a0mln.', '117 kijker(s)', '23 aan het wachten', 'Gepland voor 28-12-2026, 03:00', '3 d geleden', 'Gestreamd:'] },
 };
 
 // British and Indian English, the same way. "wk" and "yr" are read only there.
@@ -732,7 +835,7 @@ async function checkLanguages(browser) {
     check(`${code}: no other language's ages are read`, await read(pages[0], others), []);
   }
   const all = Object.values(LANGUAGES).flatMap(({ ages }) => ages.flatMap(([, p, s]) => [...p, ...s]));
-  for (const lang of ['ko-KR', 'it', 'constructor']) {
+  for (const lang of ['th-TH', 'sv', 'constructor']) {
     check(`${lang}: unknown language is left alone`, await read(lang, [...all, '3 days ago']), []);
   }
   for (const lang of ['en', 'en-US', 'en-GB', 'en-IN', 'EN-us', null]) {
@@ -750,7 +853,7 @@ async function checkLanguages(browser) {
     check(`${lang}: past streams`, await words.evaluate((list) => list.map((t) => isPastStream(t)), ONLY_REGIONAL),
       [false, false, false, false, true, true, false]);
   }
-  for (const lang of ['en', 'en-US', 'EN-us', 'en-AU', null, 'es-ES', 'id-ID', 'ko-KR']) {
+  for (const lang of ['en', 'en-US', 'EN-us', 'en-AU', null, 'es-ES', 'id-ID', 'th-TH']) {
     check(`${lang || 'no language'}: "wk" and "yr" are left alone, as before`, await read(lang, ONLY_REGIONAL), []);
   }
   // The age row's own buttons, on ages that only these pages write.
@@ -763,6 +866,17 @@ async function checkLanguages(browser) {
     check(`${lang}: the age row hides`, [await count('Week'), await count('Month'), await count('Year'), await count('Any')], [4, 2, 1, 0]);
     await page.context().close();
   }
+
+  // Right to left: the row's English still reads "2 hidden", not "hidden 2", and it starts on the right.
+  const rtl = await open('ar', rowPage(false).replace('<body', '<head><meta charset="utf-8"></head><body').replace(rowSection(ROW_AGES), rowSection(['قبل سنتين', 'خلال 3 أشهر', 'قبل يومين'])), { maxAgeDays: 7 });
+  await rtl.evaluate(() => { document.documentElement.dir = 'rtl'; });
+  check('right to left: the row reads the right way', await rtl.evaluate(() => {
+    const count = document.querySelector('.yt-grid-age-count');
+    const at = (from, to) => { const r = document.createRange(); r.setStart(count.firstChild, from); r.setEnd(count.firstChild, to); return r.getBoundingClientRect().left; };
+    const [first, second] = document.querySelectorAll('.yt-grid-age');
+    return [count.textContent, at(0, 1) < at(2, 8), first.getBoundingClientRect().left > second.getBoundingClientRect().left];
+  }), ['2 hidden', true, true]);
+  await rtl.context().close();
 
   // The grid, signed in and signed out: Week, Newest first, a second batch, off.
   const hiddenNames = (page) => page.evaluate(() => [...document.querySelectorAll('[data-test]')]
@@ -915,7 +1029,7 @@ const VIEW_CASES = { // [text, count, or null when unreadable]
   hi: [['1.2 लाख', 120000], ['45 हज़ार', 45000], ['2 क॰', 2e7]],
   ja: [['1.2万', 12000], ['1.2万回視聴', 12000], ['3億 回視聴', 3e8], ['123', 123]],
   id: [['1,2 jt', 1.2e6], ['45 rb x ditonton', 45000], ['2 M', 2e9]],
-  ko: [['1.2만', null], ['123', null]],
+  th: [['1.2만', null], ['123', null]],
 };
 // [name, length badge, views, age]
 const LIMIT_CARDS = [

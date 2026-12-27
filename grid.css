@@ -306,6 +306,12 @@ ytd-search #contents.ytd-item-section-renderer > yt-lockup-view-model .ytLockupV
 ytd-browse .yt-grid-ages {
   margin-top: 12px;
 }
+/* This text is English on every page: without this, "3 hidden" reads "hidden 3"
+   where YouTube runs right to left. */
+.yt-grid-ages > *,
+.yt-grid-undo span {
+  unicode-bidi: plaintext;
+}
 html[dark] .yt-grid-ages {
   --yt-grid-ink: #f1f1f1;
   --yt-grid-paper: #0f0f0f;
@@ -340,5 +346,5 @@ html[dark] .yt-grid-ages {
   outline-offset: 2px;
 }
 .yt-grid-age-count {
-  margin-left: 8px;
+  margin-inline-start: 8px;
 }

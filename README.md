@@ -74,8 +74,9 @@ doesn't fetch extra ones, so a short limit such as Hour can leave few or
 no videos until you scroll or change YouTube's own filters. It reads
 YouTube's date text ("3d ago", "hace 2 semanas"), so the age limit, Newest
 first and Most viewed only work with YouTube in one of these languages: English
-(US, British or Indian), Spanish, Portuguese, French, German, Hindi, Japanese or Indonesian. In any other
-language they leave every video alone. Search Grid's own buttons and popup
+(US, British or Indian), Spanish, Portuguese, French, German, Italian, Dutch,
+Polish, Russian, Turkish, Arabic, Hindi, Japanese, Korean, Vietnamese or
+Indonesian. In any other language they leave every video alone. Search Grid's own buttons and popup
 are in English. Ages come from YouTube's rounded text, such
 as "5y ago" or "3 weeks ago", so the filter is approximate: "1 hour ago"
 can be almost two hours, and Month counts as 30 days. Past live streams
@@ -90,7 +91,7 @@ video from 23 months ago, and "newer than 400 days" hides it. The popup won't
 save a range that no YouTube age can fall in, such as 100 to 110 days.
 
 **Hide past streams** goes by YouTube's label ("Streamed 4y ago"), in the same
-eight languages. Premieres stay: they are uploaded videos, not streams. Streams
+sixteen languages. Premieres stay: they are uploaded videos, not streams. Streams
 that are live now or upcoming stay as well, and so does a finished stream if
 YouTube shows its age without that label.
 
@@ -102,7 +103,7 @@ a video watched elsewhere without your account isn't marked.
 Length and views are read from the badge and the text on each card. A video
 that shows neither, a live or upcoming one, a playlist or a Short is left alone.
 Views are YouTube's rounded numbers ("1.2K"). Lengths work in any language;
-views in the same eight as ages. All eight were checked on YouTube, signed out,
+views in the same sixteen as ages. All sixteen were checked on YouTube, signed out,
 from tens to billions: [docs/views-by-language.md](docs/views-by-language.md).
 
 Newest first has limits too. It sorts what YouTube has loaded, not every
