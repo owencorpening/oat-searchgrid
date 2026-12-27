@@ -10,9 +10,13 @@ const LIMITS = ['shorterThan', 'longerThan', 'minViews'];
 // them is Custom, in days.
 function ageMenu(presetId, customId, daysId) {
   const [preset, custom, input] = [presetId, customId, daysId].map((id) => document.getElementById(id));
+  // Arrow keys pass through the choices, so only a mouse is taken to the box. It's the next Tab stop.
+  let byKeyboard = false;
+  preset.addEventListener('keydown', () => { byKeyboard = true; });
+  preset.addEventListener('pointerdown', () => { byKeyboard = false; });
   preset.addEventListener('change', () => {
     custom.hidden = preset.value !== 'custom';
-    if (!custom.hidden) input.focus();
+    if (!custom.hidden && !byKeyboard) input.focus();
   });
   return {
     show(days) {
@@ -65,11 +69,17 @@ function showStatus(text, problem = false) {
   if (text && !problem) statusTimer = setTimeout(() => showStatus(''), 2000);
 }
 
+// For what changes below the Save button, away from its status line.
+function speak(text) {
+  document.getElementById('spoken').textContent = text;
+}
+
+// aria-disabled, not disabled: a button that is disabled while it has the focus loses it.
 function showHiddenCount(ids) {
   const n = ids.length;
   document.getElementById('hiddenCount').textContent =
     n === 0 ? 'None' : n + (n === 1 ? ' video hidden' : ' videos hidden');
-  document.getElementById('unhide').disabled = n === 0;
+  document.getElementById('unhide').setAttribute('aria-disabled', String(n === 0));
 }
 
 // Each hidden channel by name, with its own Unhide button.
@@ -93,8 +103,15 @@ function showChannels(channels) {
 // Reads the list again first: a YouTube tab may have added to it since.
 function unhideChannel(id) {
   chrome.storage.local.get({ hiddenChannels: [] }, (s) => {
+    const at = s.hiddenChannels.findIndex((c) => c.id === id);
     const left = s.hiddenChannels.filter((c) => c.id !== id);
-    chrome.storage.local.set({ hiddenChannels: left }, () => showChannels(left));
+    chrome.storage.local.set({ hiddenChannels: left }, () => {
+      showChannels(left);
+      // The button that was pressed is gone: go to the one that took its place, or the last, or the heading.
+      const buttons = document.querySelectorAll('#channels button');
+      (buttons[Math.max(0, Math.min(at, buttons.length - 1))] || document.getElementById('channelsLabel')).focus();
+      if (at >= 0) speak(`Unhidden: ${s.hiddenChannels[at].name || id}. ${left.length || 'No'} hidden ${left.length === 1 ? 'channel' : 'channels'} left`);
+    });
   });
 }
 
@@ -119,7 +136,11 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 document.getElementById('unhide').addEventListener('click', () => {
-  chrome.storage.local.set({ hiddenVideos: [] }, () => showHiddenCount([]));
+  if (document.getElementById('unhide').getAttribute('aria-disabled') === 'true') return;
+  chrome.storage.local.set({ hiddenVideos: [] }, () => {
+    showHiddenCount([]);
+    speak('No videos hidden');
+  });
 });
 
 document.getElementById('save').addEventListener('click', () => {

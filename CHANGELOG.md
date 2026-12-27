@@ -6,6 +6,7 @@ What changed for people who use Search Grid. New entries go under "Unreleased";
 
 ## Unreleased
 
+- Easier with a keyboard or a screen reader. Every button shows when it has the focus. Hide and Hide channel say which video or channel they are for. Hiding a video goes on to the next one, and after Hide channel, Undo or Tab goes back to where you were. The number of hidden videos is announced once when it changes, not again for each batch of results. In the popup, Unhide keeps your place too. In the dark theme, Undo is easier to read when pointed at.
 - Seven more YouTube languages: Chinese (Simplified, and Traditional as in Taiwan and Hong Kong), Thai, Ukrainian, Bengali, Filipino, Malay and Romanian. The age limit, Newest first, Most viewed, Hide past streams and the views filter work in them. With the eight below, that makes twenty-three.
 - Eight more YouTube languages: the age limit, Newest first, Most viewed, Hide past streams and the views filter now also work with YouTube in Korean, Russian, Italian, Turkish, Vietnamese, Arabic, Polish and Dutch. Search Grid's own text stays in English.
 - Channel pages say how many videos are hidden: on a channel's Videos tab, Live tab and search, the row from the search results appears when a filter hides videos, with Show to bring them back. If every video loaded so far is hidden, it says so. With nothing hidden, no row. (#1)

@@ -99,12 +99,92 @@ function hideVideo(id) {
   applyAll();
 }
 
+// What a screen reader is told, in one place, outside <body> like the Undo message.
+// It waits until the page has been quiet for a moment, so a batch of results that
+// comes in piece by piece is one message with the last count, not one for each card.
+const QUIET_MS = 700;
+let speaker = null;
+let speakTimer;
+let action = ''; // what a button just did
+let count = ''; // what the age row says now, in full words
+let spokenCount = '';
+let countPage = '';
+
+function speakSoon() {
+  if (!speaker) {
+    speaker = document.createElement('div');
+    speaker.className = 'yt-grid-spoken';
+    speaker.lang = 'en';
+    speaker.setAttribute('role', 'status');
+    document.documentElement.append(speaker);
+  }
+  clearTimeout(speakTimer);
+  speakTimer = setTimeout(() => {
+    const parts = [action];
+    if (count !== spokenCount) parts.push(count || 'No videos hidden');
+    action = '';
+    spokenCount = count;
+    const text = parts.filter(Boolean).join('. ');
+    if (!text) return;
+    // A new element each time: the same words twice are still news.
+    const line = document.createElement('div');
+    line.textContent = text;
+    speaker.replaceChildren(line);
+  }, QUIET_MS);
+}
+
+function sayAction(text) {
+  action = text;
+  speakSoon();
+}
+
+// A new page starts from nothing: leaving one isn't "No videos hidden".
+function sayCount(text) {
+  const page = location.pathname + location.search;
+  if (page !== countPage) {
+    countPage = page;
+    spokenCount = '';
+    if (speaker) speaker.replaceChildren();
+  } else if (text === count) return;
+  count = text;
+  speakSoon();
+}
+
+const videos = (n, kind = '') => `${n} ${kind}${n === 1 ? 'video' : 'videos'}`;
+const isShown = (el) => el.getClientRects().length > 0;
+const shownVideos = () => [...document.querySelectorAll(CARDS)].filter(isShown).length;
+
+// Where the keyboard goes when the card it was on is hidden: the same button on the
+// next card that is shown, else on the one before, else the age row.
+function focusNear(button) {
+  if (isShown(button)) return button.focus();
+  const others = [...document.querySelectorAll('.' + button.className)].filter(isShown);
+  const next = others.find((b) => button.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const to = next || others.at(-1) || (ageRow && ageRow.isConnected && ageRow.querySelector('[aria-pressed="true"], button'));
+  if (to) to.focus();
+}
+
+// The video's title, for the names of its buttons.
+function titleOf(renderer) {
+  const link = renderer.querySelector('#video-title, h3') ||
+    [...renderer.querySelectorAll('a[href*="/watch?v="]')].find((a) => a.textContent.trim());
+  return link ? link.textContent.trim().replace(/\s+/g, ' ') : '';
+}
+
+// "Hide" on every card says nothing in a list of buttons, so the name has the video or
+// channel too. It starts with the words on the button, for people who speak them.
+function nameButton(btn, about) {
+  const name = `${btn.textContent} ${about}`.trim();
+  if (btn.getAttribute('aria-label') !== name) btn.setAttribute('aria-label', name);
+}
+
 // A small Hide button on each video card. The ID is read from the card at
 // click time, not captured when the button is made, because YouTube can
 // reuse a card element for a different video as the page updates.
 function ensureHideButton(renderer) {
-  if (renderer.querySelector(':scope > .yt-grid-hide')) return;
-  const btn = document.createElement('button');
+  let btn = renderer.querySelector(':scope > .yt-grid-hide');
+  if (btn) return nameButton(btn, titleOf(renderer));
+  btn = document.createElement('button');
   btn.className = 'yt-grid-hide';
   btn.type = 'button';
   btn.textContent = 'Hide';
@@ -113,8 +193,12 @@ function ensureHideButton(renderer) {
     e.preventDefault();
     e.stopPropagation();
     const id = videoIdFor(renderer);
-    if (id) hideVideo(id);
+    if (!id) return;
+    hideVideo(id);
+    sayAction('1 video hidden');
+    if (e.detail === 0) focusNear(btn); // pressed with the keyboard
   });
+  nameButton(btn, titleOf(renderer));
   renderer.appendChild(btn);
 }
 
@@ -162,7 +246,8 @@ const ADS = 'ytd-ad-slot-renderer, ytd-search-pyv-renderer, ytd-promoted-sparkle
 // reads the card again. Not there on an ad, or on a card with no channel link.
 function ensureChannelButton(renderer) {
   let btn = renderer.querySelector(':scope > .yt-grid-hide-channel');
-  const wanted = remembered(renderer, 'channels', channelsOf).size > 0 && !renderer.closest(ADS);
+  const channels = remembered(renderer, 'channels', channelsOf);
+  const wanted = channels.size > 0 && !renderer.closest(ADS);
   if (!btn && !wanted) return;
   if (!btn) {
     btn = document.createElement('button');
@@ -175,12 +260,15 @@ function ensureChannelButton(renderer) {
       e.stopPropagation();
       const [channel] = channelsOf(renderer);
       if (!channel) return;
+      const before = shownVideos();
       hiddenChannels.set(...channel);
       saveChannels();
-      offerUndo(...channel, e.detail === 0);
+      sayAction(`Channel hidden: ${channel[1]}, ${videos(before - shownVideos())}`);
+      offerUndo(...channel, e.detail === 0 ? btn : null);
     });
     renderer.appendChild(btn);
   }
+  if (wanted) nameButton(btn, [...channels.values()][0]);
   if (btn.hidden === wanted) btn.hidden = !wanted;
 }
 
@@ -192,15 +280,17 @@ function addButtons(renderer) {
 }
 
 // "Hidden: <channel>" with Undo, for 10 seconds, longer while it's pointed at
-// or focused. It sits outside <body>, so the observer below never sees it.
+// or focused. It sits outside <body>, so the observer below never sees it, and
+// is last in the Tab order. `from` is the button that was pressed with the keyboard,
+// or null: Tab, Escape and Undo go back to where it was.
 let undoBar = null;
 let undoTimer;
-function offerUndo(id, name, byKeyboard) {
+function offerUndo(id, name, from) {
   if (!undoBar) {
     undoBar = document.createElement('div');
     undoBar.className = 'yt-grid-undo';
+    undoBar.lang = 'en';
     const text = document.createElement('span');
-    text.setAttribute('role', 'status');
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.textContent = 'Undo';
@@ -218,13 +308,23 @@ function offerUndo(id, name, byKeyboard) {
   const [text, btn] = undoBar.children;
   undoBar.hidden = false;
   text.textContent = `Channel hidden: ${name}`;
-  btn.onclick = () => {
+  btn.onclick = (e) => {
+    const before = shownVideos();
     hiddenChannels.delete(id);
     undoBar.hidden = true;
     saveChannels();
+    sayAction(`Channel shown: ${name}, ${videos(shownVideos() - before)}`);
+    if (from && e.detail === 0) focusNear(from);
+  };
+  undoBar.onkeydown = (e) => {
+    if (!from || (e.key !== 'Tab' && e.key !== 'Escape')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === 'Escape') undoBar.hidden = true;
+    focusNear(from);
   };
   // The button that was pressed is hidden now, so the keyboard would be lost.
-  if (byKeyboard) btn.focus();
+  if (from) btn.focus();
   undoBar.leaveSoon();
 }
 
@@ -811,6 +911,7 @@ function ageWords(minutes) {
 function buildAgeRow() {
   const row = document.createElement('div');
   row.className = 'yt-grid-ages';
+  row.lang = 'en';
   row.setAttribute('role', 'group');
   row.setAttribute('aria-label', 'Hide videos older than');
   row.title = 'Search Grid: hides older videos from the results YouTube has loaded. It doesn\'t fetch extra ones. ' +
@@ -828,7 +929,6 @@ function buildAgeRow() {
   custom.className = 'yt-grid-age yt-grid-age-custom';
   const count = document.createElement('span');
   count.className = 'yt-grid-age-count';
-  count.setAttribute('role', 'status');
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.className = 'yt-grid-age-toggle';
@@ -838,10 +938,8 @@ function buildAgeRow() {
   });
   const note = document.createElement('span');
   note.className = 'yt-grid-age-note';
-  note.setAttribute('role', 'status');
   const empty = document.createElement('span');
   empty.className = 'yt-grid-age-empty';
-  empty.setAttribute('role', 'status');
   row.append(custom, count, toggle, note, empty);
   return row;
 }
@@ -872,7 +970,13 @@ function updateAgeRow({ out: outCount, byHand, left }) {
   const empty = onChannel && left === 0 && outCount + byHand > 0;
   if (!results || (onChannel && outCount === 0 && !empty)) {
     // A channel's other tabs share its page, so the row must not stay behind.
-    if (ageRow && ageRow.closest('ytd-browse')) ageRow.remove();
+    if (ageRow && ageRow.closest('ytd-browse')) {
+      // Any, pressed with the keyboard, takes the row away: go on to the first video.
+      const link = ageRow.contains(document.activeElement) && results && [...results.querySelectorAll('a[href]')].find(isShown);
+      ageRow.remove();
+      if (link) link.focus();
+    }
+    sayCount('');
     return;
   }
   if (!ageRow) ageRow = buildAgeRow();
@@ -903,6 +1007,10 @@ function updateAgeRow({ out: outCount, byHand, left }) {
   const off = (limit === 0 && !others) || (onChannel && outCount === 0);
   setText(ageRow.querySelector('.yt-grid-age-count'),
     off ? '' : showHidden ? `${outCount} ${others ? 'filtered' : 'older'} shown` : `${outCount} hidden`);
+  sayCount([
+    off ? '' : showHidden ? `${videos(outCount, others ? 'filtered ' : 'older ')} shown` : outCount ? `${videos(outCount)} hidden` : 'No videos hidden',
+    ageNote, empty ? emptyWords(byHand) : '',
+  ].filter(Boolean).join('. '));
   const toggle = ageRow.querySelector('.yt-grid-age-toggle');
   toggle.hidden = off || outCount === 0;
   setText(toggle, showHidden ? 'Hide' : 'Show');
