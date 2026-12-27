@@ -96,7 +96,60 @@ Short / long. **C** means only from CLDR 48.0.0. Every text seen matched it.
 - Other plural forms that didn't turn up are from CLDR.
 - Premieres in these languages weren't seen, so they aren't read.
 
+## Seven more languages
+
+Checked 2026-12-27, signed out, the same way: nineteen pages each, with `gl=US`, and
+Chinese three times (`hl=zh-CN`, `zh-TW` and `zh-HK`). Where a video was also on the
+English pages, the two ages and the "Streamed" label had to agree: about 3,100
+comparisons, no misreading. Then a search for "news" was opened in Chrome in each,
+and the reader was run on its cards: it read the age and the views of all 144 with a
+date. The only two without one were live.
+
+Short / long. **C** means only from CLDR 48.0.0. Every text seen matched it, except
+where the notes say so.
+
+| | Thai | Chinese, Simplified | Chinese, Taiwan | Chinese, Hong Kong |
+| :--- | :--- | :--- | :--- | :--- |
+| Page `lang` | th-TH | zh-Hans-CN | zh-Hant-TW | zh-Hant-HK |
+| Pattern | N …ที่แล้ว / N …ที่ผ่านมา | N…前 | N …前 | N …前 |
+| Second (**C**) | วินาที | 秒 / 秒钟 | 秒 | 秒 |
+| Minute | นาที | 分钟 | 分鐘 | 分鐘 |
+| Hour | ชม. / ชั่วโมง | 小时 | 小時 | 小時 |
+| Day | วัน | 天 | 天 | 日 |
+| Week | สัปดาห์ | 周 | 週 | 星期 |
+| Month | เดือน | 个月 | 個月 | 個月 |
+| Year | ปี | 年 | 年 | 年 |
+| Finished stream | สตรีมแล้วเมื่อ … | 直播时间：… | 直播時間：… | …曾經串流 |
+
+| | Ukrainian | Bengali | Filipino | Malay | Romanian |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Page `lang` | uk-UA | bn-BD | fil-PH | ms-MY | ro-RO |
+| Pattern | N … тому | N … আগে | N … ang nakalipas | N … lalu | acum N … |
+| Second (**C**) | с / секунд | সেকেন্ড | seg. / segundo | saat | sec. / secunde |
+| Minute | хв / хвилин | মিনিট | min. / minuto | min / minit | min. / minute |
+| Hour | год / годин | ঘণ্টা | oras | jam | h / ore |
+| Day | дн. / днів | দিন | araw | hari | zi, zile |
+| Week | тиж. / тижні | সপ্তাহ | linggo | mgu / minggu | săpt. / săptămâni |
+| Month | міс. / місяців | মাস | buwan | bln / bulan | lună, luni |
+| Year | р. / років | বছর | taon | thn / tahun | an, ani |
+| Finished stream | Трансляція відбулася … | … এ স্ট্রীম হয়েছে | Nai-stream … | Distrim pada … | Transmis live acum … |
+
+- **Digits are 0-9 in all of them**, Thai and Bengali too, also with `gl=` set to the
+  language's own country (and India for Bengali). In Bengali only titles had ০-৯.
+- **All Chinese pages are read with one list.** Their words differ, but none means one
+  thing in one place and another elsewhere.
+- **Filipino really writes "(na)"** on cards: "4 (na) araw ang nakalipas". CLDR has it
+  too, for days and weeks.
+- Bengali cards write years with আগে, labels with পূর্বে, which is CLDR's only form.
+- Romanian writes "de" from 20 up: "acum 21 de ore". That comes from CLDR.
+- Premieres weren't seen, so they aren't read.
+
 ## Look-alikes
+
+- **"год" is an hour in Ukrainian and a year in Russian**, and "saat" is a second in
+  Malay and an hour in Turkish.
+- Malay and Indonesian share "lalu" and most units, and Hong Kong and Japanese pages
+  share "3 日前" and "4 年前". What they share means the same; a test checks that.
 
 - "m" is a month in Spanish ("hace 3 m") and "m." is a month in French, but the
   English reader takes "3m ago" as minutes. Spanish and French minutes are "min".
