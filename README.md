@@ -56,8 +56,9 @@ limit, nothing could match, so that limit is turned off and the row says so.
 
 The popup groups the settings by where they work: search results only, or
 search, home and channel pages. **The filters work on channel pages too**, on a
-channel's Videos and Live tabs and its own search. There's no row there to say how
-many are hidden, so if a channel looks empty, check the age limit first.
+channel's Videos and Live tabs and its own search. When they hide videos there, the
+same row appears above the videos, with how many are hidden and **Show**. With
+nothing hidden there is no row. If every video loaded so far is hidden, the row says so.
 
 **[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/search-grid-recency-filte/ljghjhddjnnnjmaakpimcbidjckddgdf)**
 
@@ -225,7 +226,10 @@ no tab reload needed.
   list and moves it back into place after in-app navigation, so there is
   never a second one. The count covers results hidden for their age, length
   or views, each once, not videos or channels hidden with the **Hide** buttons. **Show** lasts for the current
-  search or until the limit changes.
+  search or channel tab, or until the limit changes. On a channel's Videos tab, Live
+  tab and search (told apart by the address) the row is there only while
+  something is hidden or shown again. If no video is left it says why, and how many
+  the **Hide** buttons took.
 
 - **Hide channel.** `content.js` puts a class on each hidden channel's cards,
   apart from the inline styles the filters use, and `grid.css` hides them. The

@@ -561,13 +561,19 @@ function isTooNew(ageMinutes, limitMinutes) {
 // same as streams that are live now and upcoming videos.
 // The newer than, past streams, watched, length and views filters hide cards here too, on both pages: the home
 // page's cards show the same badge and metadata as the search page's newer ones.
-// Returns how many results on the search page are older than the limit or fail
-// one of those, whether hidden now or shown again with the row's Show button.
+// Returns what the row says about the page it is on. "out" is how many videos are
+// older than the limit or fail one of those, whether hidden now or shown again
+// with the row's Show button. "byHand" is how many the Hide and Hide channel
+// buttons hid, and "left" how many are still to be seen.
 function applyFilters() {
   const limit = limitInMinutes(settings.maxAgeDays);
   const newest = limitInMinutes(settings.minAgeDays);
   const outCells = new Set();
   const sortBy = new Map(); // grid cell -> age or views, for applyOrder
+  const onChannel = onChannelTab();
+  const channelList = findChannelList();
+  let byHand = 0;
+  let left = 0;
   catchUp();
   const removed = applyKinds();
   const gone = applyChannels();
@@ -575,8 +581,10 @@ function applyFilters() {
     const id = remembered(renderer, 'id', videoIdFor);
     if (id !== null) remembered(renderer, 'buttons', addButtons);
     const cell = gridCellFor(renderer);
+    const counted = onChannel ? channelList !== null && channelList.contains(renderer) : renderer.closest('ytd-search') !== null;
     if (id !== null && hiddenIds.has(id)) {
       cell.style.display = 'none';
+      if (counted) byHand++;
       return;
     }
     const { age, stream } = remembered(renderer, 'age', ageOf);
@@ -588,15 +596,17 @@ function applyFilters() {
     // No parsable date: the age filter can't judge it, so show it. This also
     // brings back a card that was hidden by the Hide button and then unhidden.
     const out = isTooOld(age, limit) || (oneVideo && (isTooNew(age, newest) || (stream && settings.hideStreams === true) || isFilteredOut(renderer)));
-    const onSearch = renderer.closest('ytd-search') !== null;
-    if (onSearch) {
-      if (out && !removed.has(cell) && !gone.has(cell) && !gone.has(renderer)) outCells.add(cell);
+    if (counted) {
+      const goneToo = gone.has(cell) || gone.has(renderer);
+      if (out && !removed.has(cell) && !goneToo) outCells.add(cell);
       else outCells.delete(cell);
+      if (goneToo) byHand++;
+      else if (id !== null && (!out || showHidden)) left++;
     }
-    cell.style.display = out && !(onSearch && showHidden) ? 'none' : '';
+    cell.style.display = out && !(counted && showHidden) ? 'none' : '';
   });
   applyOrder(sortBy);
-  return outCells.size;
+  return { out: outCells.size, byHand, left };
 }
 
 // Hide Shorts, and Hide suggestion shelves. The classes turn on the rules in
@@ -636,11 +646,25 @@ function applyOrder(sortBy) {
   });
 }
 
+// A channel's Videos tab, Live tab and own search, which get the age row too. By
+// address, so in any language: /@name/videos, /channel/ID/streams, /@name/search.
+const onChannelTab = () => /^\/.+\/(?:videos|streams|search)\/?$/.test(location.pathname);
+
+// The list of videos on such a page, or null. The tabs have the home page's grid
+// and the search a section list, both right inside #primary (live, signed out,
+// 2026-12-27). YouTube keeps pages you left in the document, marked hidden.
+function findChannelList() {
+  if (!onChannelTab()) return null;
+  return [...document.querySelectorAll('ytd-browse[page-subtype="channels"] #primary > :is(ytd-rich-grid-renderer, ytd-section-list-renderer)')]
+    .find((list) => !list.closest('[hidden]')) || null;
+}
+
 // The age row above the search grid: the presets, then "N hidden" and a
-// Show/Hide button. It works on the results YouTube has loaded and never asks
+// Show/Hide button. On a channel it is there only while videos are hidden, or
+// shown again with Show. It works on the results YouTube has loaded and never asks
 // for more. There is one row element, moved into place when needed, so in-app
 // navigation can't leave a second one behind.
-let showHidden = false; // Show was pressed for the current search
+let showHidden = false; // Show was pressed for the current search or channel tab
 let ageRow = null;
 
 // Said in the row when a preset turned "newer than" off, until the next change.
@@ -701,7 +725,10 @@ function buildAgeRow() {
   const note = document.createElement('span');
   note.className = 'yt-grid-age-note';
   note.setAttribute('role', 'status');
-  row.append(custom, count, toggle, note);
+  const empty = document.createElement('span');
+  empty.className = 'yt-grid-age-empty';
+  empty.setAttribute('role', 'status');
+  row.append(custom, count, toggle, note, empty);
   return row;
 }
 
@@ -717,10 +744,23 @@ function rangeWords(newest, oldest) {
   return newest === oldest ? `${ageWords(newest)} old` : `${ageWords(newest)} to ${ageWords(oldest)} old`;
 }
 
-function updateAgeRow(outCount) {
-  const results = document.querySelector('ytd-search ytd-section-list-renderer') ||
-    document.querySelector(SEARCH_GRID);
-  if (!results) return;
+// Why a channel tab looks empty. What the Hide buttons hid isn't in the count,
+// and Show doesn't bring it back.
+function emptyWords(byHand) {
+  const all = 'Every video loaded so far is hidden.';
+  return byHand ? `${all} ${byHand} with Hide or Hide channel: unhide in the popup.` : all;
+}
+
+function updateAgeRow({ out: outCount, byHand, left }) {
+  const onChannel = onChannelTab();
+  const results = onChannel ? findChannelList()
+    : document.querySelector('ytd-search ytd-section-list-renderer') || document.querySelector(SEARCH_GRID);
+  const empty = onChannel && left === 0 && outCount + byHand > 0;
+  if (!results || (onChannel && outCount === 0 && !empty)) {
+    // A channel's other tabs share its page, so the row must not stay behind.
+    if (ageRow && ageRow.closest('ytd-browse')) ageRow.remove();
+    return;
+  }
   if (!ageRow) ageRow = buildAgeRow();
   if (ageRow.nextElementSibling !== results) results.before(ageRow);
 
@@ -740,10 +780,13 @@ function updateAgeRow(outCount) {
   const note = ageRow.querySelector('.yt-grid-age-note');
   note.hidden = ageNote === '';
   setText(note, ageNote);
+  const emptyNote = ageRow.querySelector('.yt-grid-age-empty');
+  emptyNote.hidden = !empty;
+  setText(emptyNote, empty ? emptyWords(byHand) : '');
 
   // "older" only while the "older than" limit is the one thing that hides videos.
   const others = hasOtherFilters();
-  const off = limit === 0 && !others;
+  const off = (limit === 0 && !others) || (onChannel && outCount === 0);
   setText(ageRow.querySelector('.yt-grid-age-count'),
     off ? '' : showHidden ? `${outCount} ${others ? 'filtered' : 'older'} shown` : `${outCount} hidden`);
   const toggle = ageRow.querySelector('.yt-grid-age-toggle');
@@ -861,11 +904,11 @@ observer.observe(document.body, {
 // the very first full page load and never again until a manual reload —
 // even though the extension is working correctly. YouTube fires this event
 // on `document` after every internal route change finishes.
-// Show applies to one search, so a new search starts with them hidden.
-let lastSearch = location.search;
+// Show applies to one search or channel tab, so a new one starts with them hidden.
+let lastPage = location.pathname + location.search;
 document.addEventListener('yt-navigate-finish', () => {
-  if (location.search !== lastSearch) {
-    lastSearch = location.search;
+  if (location.pathname + location.search !== lastPage) {
+    lastPage = location.pathname + location.search;
     showHidden = false;
     ageNote = '';
   }

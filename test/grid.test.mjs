@@ -1720,8 +1720,8 @@ const SCOPE_PAGES = {
     `$&${scopeCards('home')}<ytd-rich-item-renderer>${scopeShort}</ytd-rich-item-renderer>${scopeShelf}`),
   // A channel's Videos tab has the home page's cards and its own search has the older ones, both
   // in ytd-browse (seen on live YouTube, 2026-12-25: a limit of a day hid every video on both).
-  channel: () => SCOPE_PAGES.home().replace('<ytd-rich-grid-renderer>', `<ytd-browse page-subtype="channels">$&`)
-    .replace('</ytd-rich-grid-renderer>', `$&${scopeCards('signed-in.html')}</ytd-browse>`),
+  channel: () => SCOPE_PAGES.home().replace('<ytd-rich-grid-renderer>', `<ytd-browse page-subtype="channels"><div id="primary">$&`)
+    .replace('</ytd-rich-grid-renderer>', `$&${scopeCards('signed-in.html')}</div></ytd-browse>`),
 };
 
 async function checkScope(browser) {
@@ -1755,7 +1755,7 @@ async function checkScope(browser) {
   const pages = {};
   for (const [kind, build] of Object.entries(SCOPE_PAGES)) {
     pages[kind] = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
-    await loadWithContentScript(pages[kind], `https://www.youtube.com/scope-${kind}`, build());
+    await loadWithContentScript(pages[kind], `https://www.youtube.com/${kind === 'channel' ? '@scope/videos' : 'scope-' + kind}`, build());
   }
   const defaults = await pages.search.evaluate(() => DEFAULTS);
   const set = (page, sync) => page.evaluate((s) => chrome.storage.sync.set(s), sync);
@@ -1834,6 +1834,159 @@ async function checkScope(browser) {
   await popup.evaluate(() => { document.documentElement.style.zoom = 2; });
   check('popup: nothing spills over at 200%', await spills(), [false]);
   if (process.env.SHOTS) await popup.screenshot({ path: path.join(process.env.SHOTS, 'scope-popup-200.png') });
+  return results;
+}
+
+// The row on a channel's Videos tab, Live tab and search. Made-up cards in the nesting seen on
+// live YouTube, signed out, 2026-12-27; nobody has checked it signed in.
+const CHANNEL_AGES = ['2h ago', '3d ago', 'Streamed 2w ago', '2mo ago', '1y ago', ''];
+const channelCard = {
+  grid: (age, id) => `<ytd-rich-item-renderer style="display:block"><yt-lockup-view-model><a href="/watch?v=${id}">${id}</a>
+    <span class="ytContentMetadataViewModelMetadataText">211K</span><span class="ytContentMetadataViewModelMetadataText">${age}</span></yt-lockup-view-model></ytd-rich-item-renderer>`,
+  list: (age, id) => `<ytd-video-renderer style="display:block"><a href="/watch?v=${id}">${id}</a><a href="/@one">One</a>
+    <span class="inline-metadata-item">211K</span><span class="inline-metadata-item">${age}</span></ytd-video-renderer>`,
+};
+const channelCards = (kind, ages, from = 'C') => ages.map((age, i) => channelCard[kind](age, from + String(i).padStart(10, '0'))).join('');
+const channelList = (kind, ages) => (kind === 'grid'
+  ? `<ytd-rich-grid-renderer style="display:block"><div id="header">chips</div><div id="contents">${channelCards(kind, ages)}</div></ytd-rich-grid-renderer>`
+  : `<ytd-section-list-renderer page-subtype="channels" style="display:block"><div id="contents"><ytd-item-section-renderer page-subtype="channels">
+     <div id="contents">${channelCards(kind, ages)}</div></ytd-item-section-renderer></div></ytd-section-list-renderer>`);
+const channelPage = (kind, ages, { lang = 'en', before = '' } = {}) => `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"></head><body>${before}
+<ytd-browse page-subtype="channels"><ytd-two-column-browse-results-renderer page-subtype="channels"><div id="primary">${channelList(kind, ages)}</div>
+</ytd-two-column-browse-results-renderer></ytd-browse></body></html>`;
+const CHANNEL_PAGES = { 'Videos tab': ['grid', '/@one/videos'], 'Live tab': ['grid', '/channel/UCabcdefghijKLMNOPQRSTUV/streams'], 'channel search': ['list', '/@one/search?query=x'] };
+const ALL_HIDDEN = 'Every video loaded so far is hidden.';
+
+async function checkChannelRow(browser) {
+  const results = [];
+  const check = (test, got, expect) => results.push({
+    test, ok: JSON.stringify(got) === JSON.stringify(expect), got: JSON.stringify(got), expect: JSON.stringify(expect) });
+  const settle = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  const state = async (page) => {
+    await settle(page);
+    return page.evaluate(() => {
+      const rows = [...document.querySelectorAll('.yt-grid-ages')];
+      const text = (name) => rows.map((row) => row.querySelector('.yt-grid-age-' + name)).filter((el) => el && !el.hidden).map((el) => el.textContent).join();
+      return [rows.length, text('count'), text('toggle'), text('empty'), [...document.querySelectorAll('ytd-browse a[href*="/watch"]')].filter((a) => a.getClientRects().length).length];
+    });
+  };
+  const open = async (kind, address, sync, ages = CHANNEL_AGES, more) => {
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    await loadWithContentScript(page, 'https://www.youtube.com' + address, channelPage(kind, ages, more), sync);
+    return page;
+  };
+  const press = (page, name) => page.getByRole('button', { name, exact: true }).click();
+  const set = (page, area, values) => page.evaluate(([a, v]) => chrome.storage[a].set(v), [area, values]);
+  const goTab = (page, address, html) => page.evaluate(([to, inner]) => {
+    history.pushState({}, '', to);
+    if (inner !== undefined) document.querySelector('ytd-browse[page-subtype="channels"] #primary > :not(.yt-grid-ages)').outerHTML = inner;
+    document.dispatchEvent(new Event('yt-navigate-finish'));
+  }, [address, html]);
+
+  for (const [name, [kind, address]] of Object.entries(CHANNEL_PAGES)) {
+    const page = await open(kind, address, {});
+    check(`${name}: nothing hidden, no row`, await state(page), [0, '', '', '', 6]);
+    await set(page, 'sync', { maxAgeDays: 365 });
+    check(`${name}: a filter that hides nothing, no row`, await state(page), [0, '', '', '', 6]);
+    await set(page, 'sync', { maxAgeDays: 7 });
+    check(`${name}: hidden videos bring the row`, await state(page), [1, '3 hidden', 'Show', '', 3]);
+    check(`${name}: the row is just above the videos`, await page.evaluate(() => {
+      const row = document.querySelector('.yt-grid-ages');
+      return [row.parentElement.id, row.nextElementSibling.localName];
+    }), ['primary', kind === 'grid' ? 'ytd-rich-grid-renderer' : 'ytd-section-list-renderer']);
+    await press(page, 'Show hidden videos');
+    check(`${name}: Show`, await state(page), [1, '3 older shown', 'Hide', '', 6]);
+    await press(page, 'Hide older videos');
+    // Scrolling: YouTube adds cards to the same list.
+    const more = (ages, from) => page.evaluate((html) => [...document.querySelectorAll('ytd-browse #contents')].at(-1).insertAdjacentHTML('beforeend', html), channelCards(kind, ages, from));
+    await more(['1d ago', '5y ago', 'Premiered 2y ago'], 'D');
+    check(`${name}: counts videos that load later`, await state(page), [1, '5 hidden', 'Show', '', 4]);
+    check(`${name}: no endless updates`, await page.evaluate(() => new Promise((done) => {
+      let n = 0;
+      new MutationObserver((m) => { n += m.length; }).observe(document.body, { childList: true, subtree: true });
+      setTimeout(() => done(n), 300);
+    })), 0);
+    await press(page, 'Any');
+    check(`${name}: Any takes the row away`, await state(page), [0, '', '', '', 9]);
+
+    // Every filter brings the row, not only the age.
+    for (const [key, sync, n] of [['newer than', { minAgeDays: 30 }, 3], ['past streams', { hideStreams: true }, 1], ['views', { minViews: 1e6 }, 5]]) {
+      const own = await open(kind, address, sync);
+      check(`${name}: ${key}`, await state(own), [1, `${n} hidden`, 'Show', '', 6 - n]);
+      await own.context().close();
+    }
+
+    // Nothing left to see.
+    const old = await open(kind, address, { maxAgeDays: 1 }, ['3y ago', '4y ago']);
+    check(`${name}: everything hidden, says so`, await state(old), [1, '2 hidden', 'Show', ALL_HIDDEN, 0]);
+    await press(old, 'Show hidden videos');
+    check(`${name}: everything hidden, then Show`, await state(old), [1, '2 older shown', 'Hide', '', 2]);
+    await press(old, 'Hide older videos');
+    await old.evaluate((html) => [...document.querySelectorAll('ytd-browse #contents')].at(-1).insertAdjacentHTML('beforeend', html), channelCards(kind, ['1h ago'], 'E'));
+    check(`${name}: a new video ends "everything hidden"`, await state(old), [1, '2 hidden', 'Show', '', 1]);
+
+    // The Hide buttons aren't counted, as on search results, but they can empty a tab too.
+    const own = await open(kind, address, {}, ['1h ago', '3y ago']);
+    await set(own, 'local', { hiddenVideos: ['C0000000000'] });
+    check(`${name}: one video hidden with Hide, no row`, await state(own), [0, '', '', '', 1]);
+    await set(own, 'sync', { maxAgeDays: 1 });
+    check(`${name}: hidden by Hide and by age, nothing left`, await state(own), [1, '1 hidden', 'Show', `${ALL_HIDDEN} 1 with Hide or Hide channel: unhide in the popup.`, 0]);
+    await set(own, 'sync', { maxAgeDays: 0 });
+    await set(own, 'local', { hiddenVideos: ['C0000000000', 'C0000000001'] });
+    check(`${name}: all hidden with Hide`, await state(own), [1, '', '', `${ALL_HIDDEN} 2 with Hide or Hide channel: unhide in the popup.`, 0]);
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `channel-${kind}.png`) });
+    for (const p of [page, old, own]) await p.context().close();
+  }
+
+  // The channel's own search links the channel on each card, so Hide channel empties it.
+  let page = await open('list', '/@one/search?query=x', {});
+  await set(page, 'local', { hiddenChannels: [{ id: '@one', name: 'One' }] });
+  check('channel search: Hide channel empties it, and the row says so', await state(page), [1, '', '', `${ALL_HIDDEN} 6 with Hide or Hide channel: unhide in the popup.`, 0]);
+
+  // From tab to tab, which share one page, and to and from search results, which stay in the document.
+  page = await open('grid', '/@one/videos', { maxAgeDays: 7 });
+  await press(page, 'Show hidden videos');
+  await goTab(page, '/@one/streams', channelList('grid', ['1y ago', '2h ago']));
+  check('another tab: one row, hidden again', await state(page), [1, '1 hidden', 'Show', '', 1]);
+  await goTab(page, '/@one/featured', channelList('grid', ['1y ago', '2h ago']));
+  check('a tab without the row: it leaves', await state(page), [0, '', '', '', 1]);
+  await goTab(page, '/@one/search?query=x', channelList('list', ['1y ago', '2h ago', '2y ago']));
+  check('on to channel search', await state(page), [1, '2 hidden', 'Show', '', 1]);
+
+  const search = `<ytd-search hidden style="display:none"><div id="primary"><ytd-section-list-renderer><div id="contents">${rowSection(ROW_AGES)}</div></ytd-section-list-renderer></div></ytd-search>`;
+  page = await open('grid', '/@one/videos', { maxAgeDays: 7 }, CHANNEL_AGES, { before: search });
+  check('search results left behind: the row is on the channel, and counts only it', [await state(page), await page.evaluate(() => !!document.querySelector('ytd-browse .yt-grid-ages'))], [[1, '3 hidden', 'Show', '', 3], true]);
+  const swap = (from, to, address) => page.evaluate(([a, b, url]) => {
+    const [off, on] = [document.querySelector(a), document.querySelector(b)];
+    off.hidden = true; off.style.display = 'none';
+    on.hidden = false; on.style.display = 'block';
+    history.pushState({}, '', url);
+    document.dispatchEvent(new Event('yt-navigate-finish'));
+  }, [from, to, address]);
+  await swap('ytd-browse', 'ytd-search', '/results?search_query=one');
+  check('back to search: the row and its count go along', [(await state(page)).slice(0, 4), await page.evaluate(() => !!document.querySelector('ytd-search .yt-grid-ages'))], [[1, '5 hidden', 'Show', ''], true]);
+  await swap('ytd-search', 'ytd-browse', '/@one/videos');
+  check('and back to the channel', [await state(page), await page.evaluate(() => !!document.querySelector('ytd-browse .yt-grid-ages'))], [[1, '3 hidden', 'Show', '', 3], true]);
+  await page.evaluate(() => {
+    const old = document.querySelector('ytd-browse');
+    const next = old.cloneNode(true);
+    next.querySelector('.yt-grid-ages').remove();
+    next.querySelectorAll('ytd-rich-item-renderer').forEach((c, i) => { c.style.display = 'block'; if (i > 3) c.remove(); });
+    old.hidden = true; old.style.display = 'none';
+    old.after(next);
+  });
+  check('an older channel page left behind: only the one in view counts', (await state(page)).slice(0, 4), [1, '2 hidden', 'Show', '']);
+
+  // The other languages: a day, a finished stream and a year, as each writes them.
+  for (const [lang, { pages: [code], ages }] of Object.entries(LANGUAGES)) {
+    const said = (english) => ages.find(([e]) => e === english);
+    const [day, years] = [said('3 days ago'), said('4 years ago')];
+    for (const [name, [kind, address]] of Object.entries(CHANNEL_PAGES)) {
+      const p = await open(kind, address, { maxAgeDays: 7 }, [day[1][0], years[1][0], day[2][0], years[2][0]], { lang: code });
+      check(`${lang}: ${name}`, await state(p), [1, '2 hidden', 'Show', '', 2]);
+      await p.context().close();
+    }
+  }
   return results;
 }
 
@@ -1978,6 +2131,13 @@ async function main() {
     checks++;
     console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
     if (!r.ok) failures.push(`where each setting works: ${r.test}: expected ${r.expect}, got ${r.got}`);
+  }
+
+  console.log('\nthe row on channel pages');
+  for (const r of await alone(checkChannelRow)) {
+    checks++;
+    console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
+    if (!r.ok) failures.push(`the row on channel pages: ${r.test}: expected ${r.expect}, got ${r.got}`);
   }
 
   console.log('\nmany results');
