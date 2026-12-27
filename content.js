@@ -402,6 +402,38 @@ const AGE_LANGUAGES = {
     shape: /^(?:gestreamd:\s*)?(\d+)\s+(\S+)\s+geleden$/i,
     units: ['sec. seconde seconden', 'min. minuut minuten', 'uur', 'dag dgn dagen', 'week weken', 'maand maanden', 'jaar'],
   },
+  th: {
+    shape: /^(?:สตรีมแล้วเมื่อ\s*)?(\d+)\s*(\S+?)\s*ที่(?:แล้ว|ผ่านมา)$/,
+    units: ['วินาที', 'นาที', 'ชม. ชั่วโมง', 'วัน', 'สัปดาห์', 'เดือน', 'ปี'],
+  },
+  // Simplified, Traditional (Taiwan) and Hong Kong: pageLanguage() is zh for all.
+  // No word means one thing in one of them and another in the next.
+  zh: {
+    shape: /^(?:直播(?:时间|時間)：\s*)?(\d+)\s*(\S+?)\s*前(?:曾經串流)?$/,
+    units: ['秒 秒钟', '分钟 分鐘', '小时 小時', '天 日', '周 週 星期', '个月 個月', '年'],
+  },
+  uk: {
+    shape: /^(?:трансляція\s+відбулася\s+)?(\d+)\s+(\S+)\s+тому$/i,
+    units: ['с секунду секунди секунд', 'хв хвилину хвилини хвилин', 'год годину години годин', 'дн. день дні днів дня',
+      'тиж. тиждень тижні тижнів тижня', 'міс. місяць місяці місяців місяця', 'р. рік роки років року'],
+  },
+  bn: {
+    shape: /^(\d+)\s+(\S+)\s+(?:আগে|পূর্বে)(?:\s+এ\s+স্ট্রীম\s+হয়েছে)?$/,
+    units: ['সেকেন্ড', 'মিনিট', 'ঘণ্টা', 'দিন', 'সপ্তাহ', 'মাস', 'বছর'],
+  },
+  // YouTube really does write "(na)": 4 (na) araw ang nakalipas.
+  fil: {
+    shape: /^(?:nai-stream\s+)?(\d+)\s+(?:\(na\)\s+)?(\S+)\s+ang\s+nakalipas$/i,
+    units: ['seg. segundo', 'min. minuto', 'oras', 'araw', 'linggo', 'buwan', 'taon'],
+  },
+  ms: {
+    shape: /^(?:distrim\s+pada\s+)?(\d+)\s+(\S+)\s+lalu$/i,
+    units: ['saat', 'min minit', 'jam', 'hari', 'mgu minggu', 'bln bulan', 'thn tahun'],
+  },
+  ro: {
+    shape: /^(?:transmis\s+live\s+)?acum\s+(\d+)\s+(?:de\s+)?(\S+)$/i,
+    units: ['sec. secundă secunde', 'min. minut minute', 'h oră ore', 'zi zile', 'săpt. săptămână săptămâni', 'lună luni', 'an ani'],
+  },
 };
 
 // How a finished stream's age differs from a plain one, by page language: the
@@ -424,6 +456,13 @@ const STREAM_WORDS = {
   ar: /^تم\s+البث\s/,
   pl: /^transmisja\s/i,
   nl: /^gestreamd:/i,
+  th: /^สตรีมแล้วเมื่อ/,
+  zh: /^直播(?:时间|時間)：|曾經串流$/,
+  uk: /^трансляція\s/i,
+  bn: /\sস্ট্রীম\s+হয়েছে$/,
+  fil: /^nai-stream\s/i,
+  ms: /^distrim\s/i,
+  ro: /^transmis\s/i,
 };
 
 function isPastStream(text, language = pageLanguage()) {
@@ -496,6 +535,14 @@ const VIEW_LANGUAGES = {
   pl: { units: { 'tys.': 1e3, 'tysiąc': 1e3, 'tysiąca': 1e3, 'tysiące': 1e3, 'tysięcy': 1e3, mln: 1e6, milion: 1e6, miliona: 1e6,
     miliony: 1e6, 'milionów': 1e6, mld: 1e9, miliard: 1e9, miliarda: 1e9, miliardy: 1e9, 'miliardów': 1e9 }, words: 'wyświetle(?:nie|nia|ń)' },
   nl: { units: { k: 1e3, duizend: 1e3, 'mln.': 1e6, miljoen: 1e6, 'mld.': 1e9, miljard: 1e9 }, words: 'weergaven?' },
+  th: { units: { 'พัน': 1e3, 'หมื่น': 1e4, 'แสน': 1e5, 'ล้าน': 1e6, 'พันล้าน': 1e9, 'หมื่นล้าน': 1e10 }, before: 'การดู', words: 'ครั้ง' },
+  zh: { units: { '万': 1e4, '萬': 1e4, '亿': 1e8, '億': 1e8, k: 1e3, m: 1e6, b: 1e9 }, before: '(?:觀看次數|收看次數)：', words: '次观看|次' },
+  uk: { units: { 'тис.': 1e3, 'тисяча': 1e3, 'тисячі': 1e3, 'тисяч': 1e3, 'млн': 1e6, 'мільйон': 1e6, 'мільйона': 1e6, 'мільйони': 1e6,
+    'мільйонів': 1e6, 'млрд': 1e9, 'мільярд': 1e9, 'мільярда': 1e9, 'мільярди': 1e9, 'мільярдів': 1e9 }, words: 'перегляд(?:и|ів|у)?' },
+  bn: { units: { 'হা': 1e3, 'হাজার': 1e3, 'লা': 1e5, 'লাখ': 1e5, 'কো': 1e7, 'কোটি': 1e7 }, words: '(?:টি\\s*)?ভিউ' },
+  fil: { units: { k: 1e3, libo: 1e3, m: 1e6, milyon: 1e6, b: 1e9, bilyon: 1e9 }, words: 'panonood' },
+  ms: { units: { k: 1e3, ribu: 1e3, j: 1e6, juta: 1e6, b: 1e9, bilion: 1e9 }, words: 'tontonan' },
+  ro: { units: { k: 1e3, mie: 1e3, mii: 1e3, 'mil.': 1e6, milion: 1e6, milioane: 1e6, 'mld.': 1e9, miliard: 1e9, miliarde: 1e9 }, words: 'vizionări|vizionare' },
 };
 
 // Reads "1.2K", "3M", "1,234", "1 view" or "No views". Returns null if the text
@@ -508,7 +555,8 @@ function viewsInText(text, language = pageLanguage()) {
   if (language === 'en' && whole === 'no views') return { count: 0, named: true };
   const bare = whole.replace(new RegExp(`\\s*(?:d[ei]\\s+)?(?:${words.normalize('NFC')})$`), '')
     .replace(new RegExp(`^${before.normalize('NFC')}\\s*`), '');
-  const m = bare.match(/^(\d[\d.,\s]*?)\s*([^\d.,\s]\S*)?$/);
+  // Romanian and Filipino can put a word between: "445 de mii", "174 na libo".
+  const m = bare.match(/^(\d[\d.,\s]*?)\s*(?:(?:de|na)\s+)?([^\d.,\s]\S*)?$/);
   if (!m) return null;
   const unitName = Object.keys(units).find((u) => u.normalize('NFC') === m[2]);
   if (m[2] && !unitName) return null;

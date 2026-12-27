@@ -99,6 +99,37 @@ count for a video in another language.)
   "Nessuna visualizzazione". The cards say "1K" and "0" for these.
 - Shorts weren't looked at in these languages.
 
+## Seven more languages
+
+Checked 2026-12-27 on the pages listed in
+[ages-by-language.md](ages-by-language.md#seven-more-languages), Chinese on three
+kinds of page. Each short count had to fit the exact count beside it and the English
+card of the same video: about 3,000 videos, no misreading.
+
+| | Thai | Chinese, Simplified | Chinese, Taiwan | Chinese, Hong Kong |
+| :--- | :--- | :--- | :--- | :--- |
+| Thousands | 6.4 พัน; 1.5 หมื่น; 9.9 แสน | 6493; 1.5万 | 6493; 1.5萬 | 6.4K |
+| Millions | 1.2 ล้าน | 1105万 | 1105萬 | 1.2M |
+| Hundreds of millions, billions | 2.4 พันล้าน | 1.7亿; 14亿 | 6.2億; 33億 | 3.3B |
+| Label | การดู 85,574 ครั้ง | 6,493次观看 | 觀看次數：6,493次 | 收看次數：53,854 次 |
+
+| | Ukrainian | Bengali | Filipino | Malay | Romanian |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Thousands | 6,4 тис. | 6.4 হা; 9.9 লা | 6.4K | 6.4K | 6,4 K |
+| Millions | 1,2 млн | 1.8 কো | 1.2M | 1.2J | 1,2 mil. |
+| Billions | 1,8 млрд | not seen | 3.3B | 3.3B | 1 mld. |
+| Label | 85 574 перегляди | 53,854টি ভিউ | 85,574 panonood | 85,574 tontonan | 85.574 de vizionări |
+
+- **"J" is a million in Malay** (juta), and **"mil." is a million in Romanian**, where
+  "mil" is a thousand in Spanish and Portuguese.
+- **Thai has a word for each power of ten** up to a million: พัน, หมื่น, แสน, ล้าน.
+- **Bengali has Indian units**: হা is a thousand, লা 100,000 and কো 10 million.
+- Labels put a word between in Romanian and Filipino: "445 de mii de vizionări",
+  "174 na libo panonood". Those are read.
+- Counts of people watching a live stream aren't read as views.
+- No video had 0 views in these languages, and Shorts weren't looked at. Thai หมื่นล้าน (10 billion)
+  comes only from CLDR.
+
 ## Still only from the standard, or not seen
 
 - Spanish "mil" on a card, "vista(s)", and pages in es-419, es-US, pt-PT and fr-CA.

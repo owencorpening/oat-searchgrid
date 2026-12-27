@@ -776,7 +776,91 @@ const LANGUAGES = {
     ['3 months ago', ['3 maanden geleden'], ['Gestreamd: 3 maanden geleden']],
     ['4 years ago', ['4 jaar geleden'], ['Gestreamd: 4 jaar geleden']],
   ], no: ['4,5\u00a0mln.', '117 kijker(s)', '23 aan het wachten', 'Gepland voor 28-12-2026, 03:00', '3 d geleden', 'Gestreamd:'] },
+  th: { pages: ['th-TH'], ages: [
+    ['16 seconds ago', ['16 วินาทีที่แล้ว', '16 วินาทีที่ผ่านมา'], []],
+    ['3 minutes ago', ['3 นาทีที่แล้ว', '3 นาทีที่ผ่านมา'], ['สตรีมแล้วเมื่อ 3 นาทีที่แล้ว', 'สตรีมแล้วเมื่อ 3 นาทีที่ผ่านมา']],
+    ['7 hours ago', ['7 ชม. ที่แล้ว', '7 ชั่วโมงที่ผ่านมา'], ['สตรีมแล้วเมื่อ 7 ชม. ที่แล้ว', 'สตรีมแล้วเมื่อ 7 ชั่วโมงที่ผ่านมา']],
+    ['3 days ago', ['3 วันที่แล้ว', '3 วันที่ผ่านมา'], ['สตรีมแล้วเมื่อ 3 วันที่แล้ว', 'สตรีมแล้วเมื่อ 3 วันที่ผ่านมา']],
+    ['2 weeks ago', ['2 สัปดาห์ที่แล้ว', '2 สัปดาห์ที่ผ่านมา'], ['สตรีมแล้วเมื่อ 2 สัปดาห์ที่แล้ว', 'สตรีมแล้วเมื่อ 2 สัปดาห์ที่ผ่านมา']],
+    ['3 months ago', ['3 เดือนที่แล้ว', '3 เดือนที่ผ่านมา'], ['สตรีมแล้วเมื่อ 3 เดือนที่แล้ว', 'สตรีมแล้วเมื่อ 3 เดือนที่ผ่านมา']],
+    ['4 years ago', ['4 ปีที่แล้ว', '4 ปีที่ผ่านมา'], ['สตรีมแล้วเมื่อ 4 ปีที่แล้ว', 'สตรีมแล้วเมื่อ 4 ปีที่ผ่านมา']],
+  ], no: ['1.2 แสน', 'ดูอยู่ 117 คน', 'ยังไม่เริ่ม 24 รายการ', 'กำหนดเผยแพร่ 28/12/26 03:00 น.', 'อัปเดตเมื่อ 3 วันที่แล้ว', 'สตรีมแล้วเมื่อ', '3 คนที่แล้ว', '3 วัน'] },
+  zh: { pages: ['zh-Hans-CN', 'zh-Hant-TW', 'zh-Hant-HK'], ages: [
+    ['16 seconds ago', ['16秒前', '16 秒前', '16 秒前'], []],
+    ['3 minutes ago', ['3分钟前', '3 分鐘前', '3 分鐘前'], ['直播时间：3分钟前', '直播時間：3 分鐘前', '3 分鐘前曾經串流']],
+    ['7 hours ago', ['7小时前', '7 小時前', '7 小時前'], ['直播时间：7小时前', '直播時間：7 小時前', '7 小時前曾經串流']],
+    ['3 days ago', ['3天前', '3 天前', '3 日前'], ['直播时间：3天前', '直播時間：3 天前', '3 日前曾經串流']],
+    ['2 weeks ago', ['2周前', '2 週前', '2 星期前'], ['直播时间：2周前', '直播時間：2 週前', '2 星期前曾經串流']],
+    ['3 months ago', ['3个月前', '3 個月前', '3 個月前'], ['直播时间：3个月前', '直播時間：3 個月前', '3 個月前曾經串流']],
+    ['4 years ago', ['4年前', '4 年前', '4 年前'], ['直播时间：4年前', '直播時間：4 年前', '4 年前曾經串流']],
+  ], no: ['316萬', '4.8万', '11K', '117人正在观看', '117 人正在觀看', '24 位觀眾正在等待', '预定发布时间：2026/12/28 03:00', '預定發布時間：2026/12/27 晚上19:30', '3月前', '直播时间：', '曾經串流', '3天前的比赛'] },
+  uk: { pages: ['uk-UA'], ages: [
+    ['16 seconds ago', ['16 с тому', '16 секунд тому'], []],
+    ['1 minute ago', ['1 хв тому', '1 хвилину тому'], ['Трансляція відбулася 1 хв тому', 'Трансляція відбулася 1 хвилину тому']],
+    ['3 minutes ago', ['3 хв тому', '3 хвилини тому'], ['Трансляція відбулася 3 хв тому', 'Трансляція відбулася 3 хвилини тому']],
+    ['1 hour ago', ['1 год тому', '1 годину тому'], ['Трансляція відбулася 1 год тому', 'Трансляція відбулася 1 годину тому']],
+    ['7 hours ago', ['7 год тому', '7 годин тому'], ['Трансляція відбулася 7 год тому', 'Трансляція відбулася 7 годин тому']],
+    ['1 day ago', ['1 дн. тому', '1 день тому'], ['Трансляція відбулася 1 дн. тому', 'Трансляція відбулася 1 день тому']],
+    ['3 days ago', ['3 дн. тому', '3 дні тому'], ['Трансляція відбулася 3 дн. тому', 'Трансляція відбулася 3 дні тому']],
+    ['6 days ago', ['6 дн. тому', '6 днів тому'], ['Трансляція відбулася 6 дн. тому', 'Трансляція відбулася 6 днів тому']],
+    ['1 week ago', ['1 тиж. тому', '1 тиждень тому'], ['Трансляція відбулася 1 тиж. тому', 'Трансляція відбулася 1 тиждень тому']],
+    ['2 weeks ago', ['2 тиж. тому', '2 тижні тому'], ['Трансляція відбулася 2 тиж. тому', 'Трансляція відбулася 2 тижні тому']],
+    ['1 month ago', ['1 міс. тому', '1 місяць тому'], ['Трансляція відбулася 1 міс. тому', 'Трансляція відбулася 1 місяць тому']],
+    ['3 months ago', ['3 міс. тому', '3 місяці тому'], ['Трансляція відбулася 3 міс. тому', 'Трансляція відбулася 3 місяці тому']],
+    ['11 months ago', ['11 міс. тому', '11 місяців тому'], ['Трансляція відбулася 11 міс. тому', 'Трансляція відбулася 11 місяців тому']],
+    ['1 year ago', ['1 р. тому', '1 рік тому'], ['Трансляція відбулася 1 р. тому', 'Трансляція відбулася 1 рік тому']],
+    ['4 years ago', ['4 р. тому', '4 роки тому'], ['Трансляція відбулася 4 р. тому', 'Трансляція відбулася 4 роки тому']],
+    ['8 years ago', ['8 р. тому', '8 років тому'], ['Трансляція відбулася 8 р. тому', 'Трансляція відбулася 8 років тому']],
+  ], no: ['1,6\u00a0тис.', 'Дивляться: 117', 'Очікують на трансляцію: 24', 'Заплановано на 28.12.26, 03:00', '3 м тому', '3 год назад', 'Трансляція відбулася'] },
+  bn: { pages: ['bn-BD'], ages: [
+    ['16 seconds ago', ['16 সেকেন্ড আগে', '16 সেকেন্ড পূর্বে'], []],
+    ['3 minutes ago', ['3 মিনিট আগে'], ['3 মিনিট আগে এ স্ট্রীম হয়েছে']],
+    ['7 hours ago', ['7 ঘণ্টা আগে'], ['7 ঘণ্টা আগে এ স্ট্রীম হয়েছে']],
+    ['3 days ago', ['3 দিন আগে'], ['3 দিন আগে এ স্ট্রীম হয়েছে']],
+    ['2 weeks ago', ['2 সপ্তাহ আগে'], ['2 সপ্তাহ আগে এ স্ট্রীম হয়েছে']],
+    ['3 months ago', ['3 মাস আগে'], ['3 মাস আগে এ স্ট্রীম হয়েছে']],
+    ['4 years ago', ['4 বছর আগে', '4 বছর পূর্বে'], ['4 বছর আগে এ স্ট্রীম হয়েছে', '4 বছর পূর্বে এ স্ট্রীম হয়েছে']],
+  ], no: ['1.1\u00a0লা', '117 জন দেখছেন', '24টি অপেক্ষায় রয়েছে', '28/12/26, 3:00 তারিখে লাইভ হবে', '3 জন আগে', 'এ স্ট্রীম হয়েছে'] },
+  fil: { pages: ['fil-PH'], ages: [
+    ['16 seconds ago', ['16 seg. ang nakalipas', '16 segundo ang nakalipas'], []],
+    ['3 minutes ago', ['3 min. ang nakalipas', '3 minuto ang nakalipas'], ['Nai-stream 3 min. ang nakalipas', 'Nai-stream 3 minuto ang nakalipas']],
+    ['7 hours ago', ['7 oras ang nakalipas'], ['Nai-stream 7 oras ang nakalipas']],
+    ['3 days ago', ['3 araw ang nakalipas'], ['Nai-stream 3 araw ang nakalipas']],
+    ['4 days ago', ['4 (na) araw ang nakalipas', '4 araw ang nakalipas'], ['Nai-stream 4 (na) araw ang nakalipas', 'Nai-stream 4 araw ang nakalipas']],
+    ['2 weeks ago', ['2 linggo ang nakalipas'], ['Nai-stream 2 linggo ang nakalipas']],
+    ['4 weeks ago', ['4 (na) linggo ang nakalipas', '4 linggo ang nakalipas'], ['Nai-stream 4 (na) linggo ang nakalipas', 'Nai-stream 4 linggo ang nakalipas']],
+    ['3 months ago', ['3 buwan ang nakalipas'], ['Nai-stream 3 buwan ang nakalipas']],
+    ['4 years ago', ['4 taon ang nakalipas'], ['Nai-stream 4 taon ang nakalipas']],
+  ], no: ['174K', '117 ang nanonood', '24 ang naghihintay', 'Naka-iskedyul para sa 12/28/26, 3:00', '3 na ang nakalipas', 'Nai-stream', '4 (na) ang nakalipas'] },
+  ms: { pages: ['ms-MY'], ages: [
+    ['16 seconds ago', ['16 saat lalu'], []],
+    ['3 minutes ago', ['3 min lalu', '3 minit lalu'], ['Distrim pada 3 min lalu', 'Distrim pada 3 minit lalu']],
+    ['7 hours ago', ['7 jam lalu'], ['Distrim pada 7 jam lalu']],
+    ['3 days ago', ['3 hari lalu'], ['Distrim pada 3 hari lalu']],
+    ['2 weeks ago', ['2 mgu lalu', '2 minggu lalu'], ['Distrim pada 2 mgu lalu', 'Distrim pada 2 minggu lalu']],
+    ['3 months ago', ['3 bln lalu', '3 bulan lalu'], ['Distrim pada 3 bln lalu', 'Distrim pada 3 bulan lalu']],
+    ['4 years ago', ['4 thn lalu', '4 tahun lalu'], ['Distrim pada 4 thn lalu', 'Distrim pada 4 tahun lalu']],
+  ], no: ['1.1J', '117 menonton', '24 menunggu', 'Dijadualkan pada 28/12/26, 3:00', '3 h lalu', '3 mgg lalu', 'Distrim pada'] },
+  ro: { pages: ['ro-RO'], ages: [
+    ['16 seconds ago', ['acum 16 sec.', 'acum 16 secunde'], []],
+    ['3 minutes ago', ['acum 3 min.', 'acum 3 minute'], ['Transmis live acum 3 min.', 'Transmis live acum 3 minute']],
+    ['42 minutes ago', ['acum 42 min.', 'acum 42 de minute'], ['Transmis live acum 42 min.', 'Transmis live acum 42 de minute']],
+    ['1 hour ago', ['acum 1 h', 'acum 1 oră'], ['Transmis live acum 1 h', 'Transmis live acum 1 oră']],
+    ['7 hours ago', ['acum 7 h', 'acum 7 ore'], ['Transmis live acum 7 h', 'Transmis live acum 7 ore']],
+    ['21 hours ago', ['acum 21 h', 'acum 21 de ore'], ['Transmis live acum 21 h', 'Transmis live acum 21 de ore']],
+    ['1 day ago', ['acum 1 zi'], ['Transmis live acum 1 zi']],
+    ['3 days ago', ['acum 3 zile'], ['Transmis live acum 3 zile']],
+    ['1 week ago', ['acum 1 săpt.', 'acum 1 săptămână'], ['Transmis live acum 1 săpt.', 'Transmis live acum 1 săptămână']],
+    ['2 weeks ago', ['acum 2 săpt.', 'acum 2 săptămâni'], ['Transmis live acum 2 săpt.', 'Transmis live acum 2 săptămâni']],
+    ['1 month ago', ['acum 1 lună'], ['Transmis live acum 1 lună']],
+    ['3 months ago', ['acum 3 luni'], ['Transmis live acum 3 luni']],
+    ['1 year ago', ['acum 1 an'], ['Transmis live acum 1 an']],
+    ['4 years ago', ['acum 4 ani'], ['Transmis live acum 4 ani']],
+    ['20 years ago', ['acum 20 de ani'], ['Transmis live acum 20 de ani']],
+  ], no: ['3,6\u00a0mil.', '117 persoane vizionează', '24 așteaptă', 'Programat pentru 28.12.2026, 03:00', 'acum 3 m', 'acum 3 de', 'Transmis live acum'] },
 };
+// These write some ages the same way (Malay and Indonesian "3 hari lalu", Hong Kong and Japanese "3 日前").
+const SHARED = { ms: 'id', id: 'ms', zh: 'ja', ja: 'zh' };
 
 // British and Indian English, the same way. "wk" and "yr" are read only there.
 const REGIONAL_ENGLISH = {
@@ -831,11 +915,17 @@ async function checkLanguages(browser) {
       }
       check(`${lang}: other texts are not ages`, await read(lang, no), []);
     }
-    const others = Object.entries(LANGUAGES).filter(([c]) => c !== code).flatMap(([, l]) => l.ages.flatMap(([, p]) => p));
+    const others = Object.entries(LANGUAGES).filter(([c]) => c !== code && c !== SHARED[code]).flatMap(([, l]) => l.ages.flatMap(([, p]) => p));
     check(`${code}: no other language's ages are read`, await read(pages[0], others), []);
+    if (SHARED[code]) {
+      const texts = LANGUAGES[SHARED[code]].ages.flatMap(([en, plain]) => plain.map((t) => [en, t]));
+      const [ours, theirs] = [await minutes(pages[0], texts.map(([, t]) => t)), await minutes('en', texts.map(([en]) => en))];
+      check(`${code}: what it shares with ${SHARED[code]} means the same`,
+        [ours.some((a) => a !== null), texts.filter((_, i) => ours[i] !== null && ours[i] !== theirs[i])], [true, []]);
+    }
   }
   const all = Object.values(LANGUAGES).flatMap(({ ages }) => ages.flatMap(([, p, s]) => [...p, ...s]));
-  for (const lang of ['th-TH', 'sv', 'constructor']) {
+  for (const lang of ['sv-SE', 'el', 'constructor']) {
     check(`${lang}: unknown language is left alone`, await read(lang, [...all, '3 days ago']), []);
   }
   for (const lang of ['en', 'en-US', 'en-GB', 'en-IN', 'EN-us', null]) {
@@ -853,7 +943,7 @@ async function checkLanguages(browser) {
     check(`${lang}: past streams`, await words.evaluate((list) => list.map((t) => isPastStream(t)), ONLY_REGIONAL),
       [false, false, false, false, true, true, false]);
   }
-  for (const lang of ['en', 'en-US', 'EN-us', 'en-AU', null, 'es-ES', 'id-ID', 'th-TH']) {
+  for (const lang of ['en', 'en-US', 'EN-us', 'en-AU', null, 'es-ES', 'id-ID', 'sv-SE']) {
     check(`${lang || 'no language'}: "wk" and "yr" are left alone, as before`, await read(lang, ONLY_REGIONAL), []);
   }
   // The age row's own buttons, on ages that only these pages write.
@@ -1029,7 +1119,14 @@ const VIEW_CASES = { // [text, count, or null when unreadable]
   hi: [['1.2 लाख', 120000], ['45 हज़ार', 45000], ['2 क॰', 2e7]],
   ja: [['1.2万', 12000], ['1.2万回視聴', 12000], ['3億 回視聴', 3e8], ['123', 123]],
   id: [['1,2 jt', 1.2e6], ['45 rb x ditonton', 45000], ['2 M', 2e9]],
-  th: [['1.2만', null], ['123', null]],
+  th: [['1.2 หมื่น', 12000], ['1.2 หมื่นล้าน', 1.2e10], ['ดูอยู่ 1.3 พัน คน', null], ['1.2万', null]],
+  zh: [['1.2万', 12000], ['1.2萬', 12000], ['2億', 2e8], ['2 亿', 2e8], ['8.1K 人正在觀看', null], ['704人正在观看', null], ['1.2천', null]],
+  uk: [['1 мільярд переглядів', 1e9], ['Дивляться: 1,3 тис.', null], ['704 глядачі', null]],
+  bn: [['1,15,377টি ভিউ', 115377], ['45 হা', 45000], ['2.6 হা জন দেখছেন', null], ['24টি', null]],
+  fil: [['174 na libo panonood', 174000], ['1 panonood', 1], ['2.4K ang nanonood', null], ['5 na', null], ['2.4 na libo ang nanonood', null]],
+  ms: [['1.2J', 1.2e6], ['2B', 2e9], ['1.2 jt', null], ['8.1K menonton', null]],
+  ro: [['445 de mii de vizionări', 445000], ['1 vizionare', 1], ['1,2 mil', null], ['3 de', null], ['1,3 K persoane vizionează', null]],
+  sv: [['1.2만', null], ['123', null]],
 };
 // [name, length badge, views, age]
 const LIMIT_CARDS = [

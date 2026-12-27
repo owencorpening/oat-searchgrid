@@ -6,7 +6,8 @@ What changed for people who use Search Grid. New entries go under "Unreleased";
 
 ## Unreleased
 
-- Eight more YouTube languages: the age limit, Newest first, Most viewed, Hide past streams and the views filter now also work with YouTube in Korean, Russian, Italian, Turkish, Vietnamese, Arabic, Polish and Dutch. That makes sixteen. Search Grid's own text stays in English.
+- Seven more YouTube languages: Chinese (Simplified, and Traditional as in Taiwan and Hong Kong), Thai, Ukrainian, Bengali, Filipino, Malay and Romanian. The age limit, Newest first, Most viewed, Hide past streams and the views filter work in them. With the eight below, that makes twenty-three.
+- Eight more YouTube languages: the age limit, Newest first, Most viewed, Hide past streams and the views filter now also work with YouTube in Korean, Russian, Italian, Turkish, Vietnamese, Arabic, Polish and Dutch. Search Grid's own text stays in English.
 - Channel pages say how many videos are hidden: on a channel's Videos tab, Live tab and search, the row from the search results appears when a filter hides videos, with Show to bring them back. If every video loaded so far is hidden, it says so. With nothing hidden, no row. (#1)
 - The popup says where each setting works: a group for search results only, and one for search, home and channel pages. No setting changed what it does. The filters have worked on channel pages all along, which nothing said before. Screen readers now read the group and the hint with each setting. (#1)
 - Hide watched videos: a checkbox in the popup hides videos watched past a percentage, 90 unless you change it, in search results and on the home page. It goes by the red bar on the thumbnail, so a video without one stays. Off by default. (#38)
