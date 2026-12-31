@@ -161,7 +161,7 @@ See [docs/competitors.md](docs/competitors.md) for a sourced comparison.
 3. Click **Load unpacked** and select this repo's folder.
 4. Visit any YouTube search results page — the grid applies immediately.
 
-There's no build step. `manifest.json`, `content.js`, `grid.css`,
+There's no build step. `manifest.json`, `background.js`, `content.js`, `grid.css`,
 `popup.html`, `popup.js`, and `icons/` are the whole extension. The icons
 are pre-generated static PNGs (a red 2×2 grid, at 16/32/48/128px) — no
 image tooling is a dependency of this repo, so they're committed as-is
@@ -247,8 +247,9 @@ Settings are stored via `chrome.storage.sync` and applied by a content
 script. Hidden video IDs, and hidden channels with their names, are kept in
 `chrome.storage.local`, not sync, because sync caps each item at 8 KB and a
 long hide list could pass that.
-There's no options page, no background service worker, and no permissions
-beyond `storage`.
+There's no options page and no permissions beyond `storage`. The background
+service worker, `background.js`, does one thing: it tells the browser which page
+to open when Search Grid is removed (`chrome.runtime.setUninstallURL`).
 
 YouTube is a single-page app: navigating to a search results page via
 YouTube's own search box is a client-side route change

@@ -2,7 +2,7 @@
 
 For the **Privacy** page in Partner Center
 ([Microsoft's description, step 6](https://learn.microsoft.com/en-us/microsoft-edge/extensions/publish/publish-extension)).
-The answers match the code on `main` on 2026-12-25. **OWEN** marks what only you
+The answers match the code on `main` on 2026-12-31. **OWEN** marks what only you
 can decide or certify.
 
 ## Single purpose description
@@ -43,7 +43,10 @@ network request. `npm run test:edge` checks that.
 **OWEN: your call, because it is your public statement.** Suggested: **tick
 none**, the same as in the Chrome Web Store.
 
-- Nothing reaches you or any server of yours. The extension makes no requests.
+- Nothing the extension reads or keeps reaches you or any server of yours, and it
+  makes no requests. When someone removes it, the browser opens the goodbye page on
+  your site (`background.js`). That is an ordinary page visit, counted by
+  GoatCounter like any other, and its address carries nothing from the extension.
 - It does read video cards on YouTube, in the page, to decide what to hide.
 - It keeps the settings, and the IDs of videos and channels the user chose to
   hide. The hide lists stay on the computer. The settings use the browser's own

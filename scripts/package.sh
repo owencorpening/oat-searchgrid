@@ -8,5 +8,5 @@ version=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' manifest.json)
 mkdir -p dist
 out="dist/search-grid-$version.zip"
 rm -f "$out"
-zip -q -r -X "$out" manifest.json content.js grid.css popup.html popup.js icons
+zip -q -r -X "$out" manifest.json background.js content.js grid.css popup.html popup.js icons
 echo "Wrote $out"

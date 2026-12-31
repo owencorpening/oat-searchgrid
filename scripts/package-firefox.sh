@@ -12,6 +12,7 @@ node -e '
   const fs = require("fs");
   const m = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
   m.name = "Search Grid & Recency Filter for YouTube™"; // Mozilla allows 45 characters
+  m.background = { scripts: [m.background.service_worker] }; // Firefox has no service worker here
   m.browser_specific_settings = { gecko: {
     id: "search-grid@owensappliedthinking.com", // never change it once published
     strict_min_version: "140.0",
