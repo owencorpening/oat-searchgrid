@@ -51,10 +51,14 @@ const inZip = (f) => execFileSync('unzip', ['-p', zip, f], { encoding: 'utf8' })
 const m = JSON.parse(inZip('manifest.json'));
 check('no update_url in the manifest', !('update_url' in m));
 check('name and descriptions name no other browser', ![m.name, m.short_name, m.description, m.action.default_title].some((t) => otherBrowser.test(t)));
-// Only the extension API, chrome.storage, may carry the word; comments don't count.
-const code = ['content.js', 'popup.js', 'popup.html', 'grid.css'].map(inZip).join('\n');
-check('no other browser in its files', !otherBrowser.test(code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\bchrome\.storage\b/g, '')));
-check('uses no extension API but storage', [...code.matchAll(/\bchrome\.(\w+)/g)].every(([, api]) => api === 'storage'));
+// Only the extension APIs, chrome.storage and chrome.runtime, may carry the word; comments don't count.
+const code = ['background.js', 'content.js', 'popup.js', 'popup.html', 'grid.css'].map(inZip).join('\n');
+check('no other browser in its files', !otherBrowser.test(code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\bchrome\.(storage|runtime)\b/g, '')));
+check('uses no extension API but storage and runtime', [...code.matchAll(/\bchrome\.(\w+)/g)].every(([, api]) => ['storage', 'runtime'].includes(api)));
+const PAGES = 'https://owensappliedthinking.com/tools/search-grid/';
+check('removing it opens the goodbye page, with nothing added to the address', inZip('background.js').includes(`setUninstallURL('${PAGES}goodbye/')`));
+check('the popup links the feedback page, in a new tab', inZip('popup.html').includes(`href="${PAGES}feedback/" target="_blank" rel="noopener">Send feedback</a>`));
+check('asks for no permission but storage', JSON.stringify(m.permissions) === '["storage"]' && !m.host_permissions && !m.optional_permissions);
 check('makes no network request', !/\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|importScripts|\beval\(|new Function/.test(code));
 
 console.log('Privacy answers');

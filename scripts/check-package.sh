@@ -4,7 +4,7 @@
 # Run after scripts/package.sh. A new file for users goes in ALLOWED too.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-ALLOWED='^(manifest\.json|content\.js|grid\.css|popup\.html|popup\.js|icons/[a-z0-9-]+\.png)$'
+ALLOWED='^(manifest\.json|background\.js|content\.js|grid\.css|popup\.html|popup\.js|icons/[a-z0-9-]+\.png)$'
 
 zip=${1:-dist/search-grid-$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' manifest.json).zip}
 [ -f "$zip" ] || { echo "No package at $zip. Run: npm run package" >&2; exit 1; }

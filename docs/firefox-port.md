@@ -78,9 +78,11 @@ until the first upload, in `scripts/package-firefox.sh`, and never after.
 
 ## APIs
 
-The extension calls only `chrome.storage.sync`, `chrome.storage.local` and
-`chrome.storage.onChanged`. It has no background script, which is where Chrome
-and Firefox differ most in Manifest V3. Firefox has all three calls and accepts
+The extension calls only `chrome.storage.sync`, `chrome.storage.local`,
+`chrome.storage.onChanged` and, in `background.js`, `chrome.runtime.setUninstallURL`,
+`onInstalled` and `onStartup`. Chrome runs that file as a service worker and Firefox as
+a background script, so the packaging changes the manifest's `background` entry.
+Firefox has all of these calls and accepts
 the `chrome.` prefix with callbacks, which is how they're written here.
 
 - **YouTube access:** since Firefox 127, sites listed in `content_scripts` are
