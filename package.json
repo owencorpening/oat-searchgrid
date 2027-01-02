@@ -4,7 +4,8 @@
   "description": "Search Grid & Recency Filter for YouTube — Chrome MV3 extension",
   "private": true,
   "scripts": {
-    "test": "node test/grid.test.mjs",
+    "test": "node test/grid.test.mjs && node test/youtube-changes.test.mjs",
+    "check:youtube": "node scripts/check-youtube.mjs",
     "test:release": "test/release.test.sh",
     "test:edge": "node test/edge.test.mjs",
     "test:firefox": "scripts/package-firefox.sh && node test/firefox.test.mjs",

@@ -1060,6 +1060,77 @@ function collapseEmptyItems() {
   });
 }
 
+// What can be read on this page, for the popup's notice and scripts/check-youtube.mjs.
+// A live or upcoming video has no age and no length, and a playlist or mix has neither
+// too, so they aren't judged. Marks seen on signed-out search and channel pages,
+// 2027-01-02: a live one has a badge-shape with ytBadgeShapeLive or
+// ytBadgeShapeThumbnailLive, an upcoming one a word for a length.
+const LIVE_MARK = 'badge-shape:is(.ytBadgeShapeLive, .ytBadgeShapeThumbnailLive)';
+const THUMBNAIL_BADGE = 'badge-shape.ytBadgeShapeThumbnailBadge, yt-thumbnail-badge-view-model';
+const isLive = (card) => card.querySelector(LIVE_MARK) !== null;
+const isUnfinished = (card) => isLive(card) ||
+  [...card.querySelectorAll(THUMBNAIL_BADGE)].some((b) => /^[^\p{N}]+$/u.test(b.textContent.trim()));
+// By its first link: a Short can have a later one to /watch, and has no length.
+const isShort = (card) => card.querySelector('a[href*="/watch?"], a[href*="/shorts/"]')?.matches('[href*="/shorts/"]') === true;
+const inPlay = (el) => !el.closest('[hidden]') && !el.closest(ADS);
+
+// "loose" is how many videos are linked outside the cards this script knows: many of
+// them and no card means that YouTube changed the cards. null on any other kind of page.
+function whatIsRead() {
+  const kind = onChannelTab() ? 'channel' : { '/results': 'search', '/': 'home' }[location.pathname];
+  if (!kind) return null;
+  catchUp();
+  const found = [...document.querySelectorAll(CARDS)].filter((card) => inPlay(card) && !isShort(card) && videoIdFor(card) !== null &&
+    !card.querySelector('yt-collections-stack') && !/[?&]list=/.test(card.querySelector('a[href*="/watch?v="]').href));
+  const judged = found.filter((card) => !isUnfinished(card));
+  const loose = new Set([...document.querySelectorAll('a[href*="/watch?v="]')]
+    .filter((a) => inPlay(a) && !a.closest(CARDS) && !/[?&]list=/.test(a.href)).map((a) => new URL(a.href).searchParams.get('v')));
+  const read = (fact) => judged.filter(fact).length;
+  return {
+    kind,
+    language: pageLanguage(),
+    knownLanguage: Object.hasOwn(VIEW_LANGUAGES, pageLanguage()),
+    videos: found.length,
+    judged: judged.length,
+    loose: loose.size,
+    live: found.filter(isLive).length,
+    streams: read((card) => remembered(card, 'age', ageOf).stream),
+    age: read((card) => remembered(card, 'age', ageOf).age !== null),
+    length: read((card) => remembered(card, 'length', lengthOf) !== null),
+    views: read((card) => remembered(card, 'views', viewsOf) !== null),
+    channel: read((card) => remembered(card, 'channels', channelsOf).size > 0),
+  };
+}
+
+// The popup's question: is there a filter on that can't work here, because what it goes
+// by isn't read on a single video of a page full of them? Fewer videos than this prove
+// nothing. Watched isn't among them: no red bar is what an unwatched video looks like.
+const PAGE_FULL = 8;
+function whatIsMissing() {
+  const page = whatIsRead();
+  if (!page) return null;
+  const on = (...keys) => keys.some((key) => limitOf(settings[key]) > 0);
+  const sorts = (order) => page.kind === 'search' && settings.order === order;
+  const needs = {
+    age: on('maxAgeDays', 'minAgeDays') || settings.hideStreams === true || sorts('newest'),
+    length: on('shorterThan', 'longerThan'),
+    views: on('minViews') || sorts('views'),
+    // A channel's own pages don't name the channel on each card.
+    channel: page.kind !== 'channel' && hiddenChannels.size > 0,
+  };
+  const used = Object.keys(needs).filter((fact) => needs[fact]);
+  if (page.videos === 0 && page.loose >= PAGE_FULL && (used.length || settings.hideWatched === true || hiddenIds.size)) {
+    return { missing: ['video'], count: page.loose, knownLanguage: true };
+  }
+  if (page.judged < PAGE_FULL) return { missing: [] };
+  return { missing: used.filter((fact) => page[fact] === 0), count: page.judged, knownLanguage: page.knownLanguage };
+}
+
+// Only the popup asks, and the answer goes to it alone. Nothing is stored or sent on.
+chrome.runtime?.onMessage?.addListener((message, sender, answer) => {
+  if (message === 'what is missing') answer(whatIsMissing());
+});
+
 function applyAll() {
   applyCardWidth(settings.cardWidth);
   updateAgeRow(applyFilters());

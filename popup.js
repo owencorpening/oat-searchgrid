@@ -143,7 +143,51 @@ function unhideChannel(id) {
   });
 }
 
+// Asks the YouTube page behind the popup whether a filter that is on can't read what it
+// goes by there. It needs no permission: a tab without Search Grid just doesn't answer.
+const askPage = () => new Promise((done) => {
+  if (!chrome.tabs) return done(null);
+  chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
+    if (!tab) return done(null);
+    chrome.tabs.sendMessage(tab.id, 'what is missing', (answer) => done(chrome.runtime.lastError ? null : answer));
+  });
+});
+
+const MISSING = {
+  age: ['the age', 'Nothing is hidden or sorted by age'],
+  length: ['the length', 'Nothing is hidden by length'],
+  views: ['the views', 'Nothing is hidden or sorted by views'],
+  channel: ['the channel', 'Videos from hidden channels may show'],
+};
+function noticeWords({ missing, count, knownLanguage }) {
+  if (missing[0] === 'video') return `Search Grid doesn't recognize any of the ${count} videos on this page, so no filter works on it. YouTube may have changed.`;
+  const what = missing.map((fact) => MISSING[fact][0]);
+  const list = what.length > 1 ? `${what.slice(0, -1).join(', ')} or ${what.at(-1)}` : what[0];
+  const why = !knownLanguage && missing.some((fact) => fact === 'age' || fact === 'views')
+    ? "Search Grid doesn't read ages and views in this page's language." : 'YouTube may have changed.';
+  return `Can't read ${list} of any of the ${count} videos on this page. ${missing.map((fact) => MISSING[fact][1]).join('. ')}. ${why}`;
+}
+
+// Asked twice before it says anything: a page that is still loading isn't a problem.
+let asked = 0;
+async function showNotice() {
+  const turn = ++asked;
+  let answer = await askPage();
+  if (answer?.missing?.length) {
+    await new Promise((done) => setTimeout(done, 1000));
+    answer = await askPage();
+  }
+  if (turn !== asked) return; // asked again since
+  const problem = !!answer?.missing?.length;
+  const text = document.getElementById('noticeText');
+  text.hidden = !problem;
+  text.textContent = problem ? noticeWords(answer) : '';
+  // In another language there is nothing to report.
+  document.getElementById('noticeLink').hidden = !problem || !answer.knownLanguage;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+  showNotice();
   chrome.storage.sync.get(DEFAULTS, (s) => {
     document.getElementById('cardWidth').value = s.cardWidth;
     oldest.show(s.maxAgeDays);
@@ -200,5 +244,6 @@ document.getElementById('save').addEventListener('click', () => {
     newest.show(minAgeDays);
     showMoreCount({ hideShelves, minAgeDays, hideStreams, hideWatched, shorterThan, longerThan, minViews });
     showStatus('Saved');
+    showNotice();
   });
 });

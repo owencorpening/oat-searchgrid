@@ -116,7 +116,12 @@ ytd-search #contents.ytd-item-section-renderer > :is(
    language. Shorts: a shelf or single result with /shorts/ links and no /watch
    link, so a video that only mentions a Short stays. Suggestions: any other
    shelf or row of cards that is its own item in the results; the chapter rows
-   inside a video's card are not. Links checked on live YouTube, 2026-12-24. */
+   inside a video's card are not. Links checked on live YouTube, 2026-12-24.
+   A Short found by its spoken words has a line of them that links to /watch, so a
+   card whose thumbnail goes to a Short is one whatever else it links to (live,
+   2027-01-02: 3 of 11 Shorts in a search for "cooking"). */
+.yt-grid-no-shorts ytd-search #contents.ytd-item-section-renderer
+  > :not(ytd-channel-renderer, ytd-ad-slot-renderer, ytd-search-pyv-renderer, ytd-shelf-renderer, grid-shelf-view-model, ytd-horizontal-card-list-renderer):has(a#thumbnail[href*="/shorts/"]),
 .yt-grid-no-shorts ytd-search #contents.ytd-item-section-renderer
   > :not(ytd-channel-renderer, ytd-ad-slot-renderer, ytd-search-pyv-renderer):has(a[href*="/shorts/"]):not(:has(a[href*="/watch?"])),
 .yt-grid-no-shelves ytd-search #contents.ytd-item-section-renderer

@@ -51,10 +51,11 @@ const inZip = (f) => execFileSync('unzip', ['-p', zip, f], { encoding: 'utf8' })
 const m = JSON.parse(inZip('manifest.json'));
 check('no update_url in the manifest', !('update_url' in m));
 check('name and descriptions name no other browser', ![m.name, m.short_name, m.description, m.action.default_title].some((t) => otherBrowser.test(t)));
-// Only the extension APIs, chrome.storage and chrome.runtime, may carry the word; comments don't count.
+// Only the extension APIs it uses may carry the word; comments don't count. chrome.tabs is
+// the popup asking the open page a question, which needs no permission.
 const code = ['background.js', 'content.js', 'popup.js', 'popup.html', 'grid.css'].map(inZip).join('\n');
-check('no other browser in its files', !otherBrowser.test(code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\bchrome\.(storage|runtime)\b/g, '')));
-check('uses no extension API but storage and runtime', [...code.matchAll(/\bchrome\.(\w+)/g)].every(([, api]) => ['storage', 'runtime'].includes(api)));
+check('no other browser in its files', !otherBrowser.test(code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\bchrome\.(storage|runtime|tabs)\b/g, '')));
+check('uses no extension API but storage, runtime and tabs', [...code.matchAll(/\bchrome\.(\w+)/g)].every(([, api]) => ['storage', 'runtime', 'tabs'].includes(api)));
 const PAGES = 'https://owensappliedthinking.com/tools/search-grid/';
 check('removing it opens the goodbye page, with nothing added to the address', inZip('background.js').includes(`setUninstallURL('${PAGES}goodbye/')`));
 check('the popup links the feedback page, in a new tab', inZip('popup.html').includes(`href="${PAGES}feedback/" target="_blank" rel="noopener">Send feedback</a>`));

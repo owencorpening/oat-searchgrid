@@ -80,7 +80,9 @@ until the first upload, in `scripts/package-firefox.sh`, and never after.
 
 The extension calls only `chrome.storage.sync`, `chrome.storage.local`,
 `chrome.storage.onChanged` and, in `background.js`, `chrome.runtime.setUninstallURL`,
-`onInstalled` and `onStartup`. Chrome runs that file as a service worker and Firefox as
+`onInstalled` and `onStartup`. The popup also asks the open page a question with
+`chrome.tabs.query`, `chrome.tabs.sendMessage` and `chrome.runtime.onMessage`, which
+needs no permission (`npm run test:firefox` checks it). Chrome runs that file as a service worker and Firefox as
 a background script, so the packaging changes the manifest's `background` entry.
 Firefox has all of these calls and accepts
 the `chrome.` prefix with callbacks, which is how they're written here.

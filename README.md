@@ -282,6 +282,45 @@ above. They go by the kind of card, not the page, so the filters also reach
 other pages with the same cards. Seen on a channel's Videos and Live tabs and its own
 search (live, signed out, 2026-12-25); subscriptions wasn't checked.
 
+## When YouTube changes its pages
+
+Search Grid goes by YouTube's own tags, classes and words. When those change, a
+filter finds nothing and hides nothing. Two things notice:
+
+**A command, run by hand:**
+
+```
+npm run check:youtube
+```
+
+It opens three public pages (two searches and a channel's Live tab) in a new,
+signed-out Chrome, ten seconds apart, and counts on how many videos `content.js`
+finds the age, length, views and channel. It also looks for the live, past-stream
+and Shorts marks, for the grid, and whether Hide Shorts leaves any. It doesn't
+scroll or load pictures, and takes about a minute. If YouTube refuses, by an error or by sending
+it to another page, it stops there and doesn't try to get around it.
+
+It says what changed, such as `CHANGED: no age found on 20 of 20 videos`, and ends
+with 0 (nothing changed), 1 (something did) or 2 (it couldn't check everything).
+
+- Run it before a release, and when someone reports that a filter stopped working.
+  Once is enough: it isn't scheduled, isn't in `npm test` or CI, and shouldn't be.
+  YouTube's robots.txt asks automated visitors not to open search pages, so keep
+  it to a person running it now and then.
+- YouTube gives different results each time. If no Shorts came, it says that Hide
+  Shorts was not checked and ends with 2; that isn't a change.
+- One page can be unusual. Look at it in a browser before you change `content.js`.
+- It can't see what needs an account (the red watched bar), and it reads English only.
+
+`test/youtube-changes.test.mjs`, part of `npm test`, proves that it notices: made-up
+pages with one thing changed at a time. It opens nothing on the web.
+
+**The popup.** It asks the page behind it (`whatIsMissing` in `content.js`). If a
+filter is on and what it goes by is read on none of 8 or more finished videos, it
+says so. Live and upcoming videos don't count, since they have no age or length. A
+missing red bar doesn't either: that is how an unwatched video looks. The answer
+goes from the page to the popup, and is neither stored nor sent anywhere.
+
 ## Releasing
 
 ```sh
