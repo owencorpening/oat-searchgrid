@@ -6,6 +6,8 @@ What changed for people who use Search Grid. New entries go under "Unreleased";
 
 ## Unreleased
 
+- A simpler popup. It opens with four settings: hide videos older than, card width, order and Hide Shorts. Everything else is under **More**, which stays open or closed as you left it and says how many of its settings are on, such as "2 on". All your settings, hidden videos and hidden channels are kept, and every setting works as before. If a limit under More rules out the age you pick, Save opens More and says so.
+
 ## 1.5.0 (2026-12-31)
 
 - **Send feedback** in the popup opens a page on owensappliedthinking.com with ways to reach me. When you remove Search Grid, your browser opens a page there that asks why; answering is optional. The extension sends nothing itself, and asks for no new permission.

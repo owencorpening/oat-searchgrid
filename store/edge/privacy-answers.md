@@ -23,7 +23,8 @@ Saves the user's settings (card width, maximum and minimum video age, whether to
 ```
 
 In the code: settings are in `chrome.storage.sync`, the two hide lists in
-`chrome.storage.local`, both in `content.js` and `popup.js`.
+`chrome.storage.local`, both in `content.js` and `popup.js`. `popup.js` also
+keeps there whether **More** was left open.
 
 ### https://www.youtube.com/*
 
