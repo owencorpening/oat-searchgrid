@@ -25,6 +25,10 @@
   #moreCount:not(:empty) { margin-left: auto; padding: 1px 8px; border-radius: 10px; background: #d3e3fd; color: #0842a0; font-size: 12px; }
   /* Read by screen readers, not seen. */
   #spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #noticeText { margin: 0; padding: 8px 8px 4px; }
+  #noticeLink { display: block; padding: 0 8px 8px; color: #0842a0; }
+  #noticeLink[hidden] { display: none; }
+  #notice:has(> p:not([hidden])) { border-left: 3px solid #b3261e; background: #fceeee; font-size: 12px; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .hint { font-size: 11px; color: #666; margin-top: 2px; }
   #status { font-size: 11px; color: #2a7a2a; height: 14px; margin-top: 6px; }
@@ -39,6 +43,9 @@
 </head>
 <body>
   <h1>Search Grid &amp; Recency Filter</h1>
+
+  <!-- Filled by popup.js when a filter is on and can't work on the page behind the popup. -->
+  <div id="notice" role="status"><p id="noticeText" hidden></p><a id="noticeLink" href="https://owensappliedthinking.com/tools/search-grid/feedback/" target="_blank" rel="noopener" hidden>Tell the developer</a></div>
 
   <!-- Each legend says where the settings under it work. test/grid.test.mjs
        changes every setting on each kind of page and compares. -->

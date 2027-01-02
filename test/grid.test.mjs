@@ -1046,7 +1046,7 @@ async function checkKinds(browser) {
     return [...new Set(list.slice(1).map(([top], i) => Math.round(top - list[i][1])))];
   });
 
-  check('fixture has every kind', [of('shorts').length, of('shelf').length, of('keep').length], [6, 4, 8]);
+  check('fixture has every kind', [of('shorts').length, of('shelf').length, of('keep').length], [7, 4, 8]);
   const page = await open({});
   const before = await boxes(page);
   check('both off by default', await hidden(page), []);

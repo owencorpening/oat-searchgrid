@@ -179,6 +179,9 @@ async function tryFixtures() {
   // The popup, in its own tab beside the page.
   const popup = await open();
   await go(popup, POPUP);
+  // The popup's question reaches the page, with no permission for it.
+  await run(popup, `chrome.tabs.query({}, (tabs) => tabs.forEach((t) => chrome.tabs.sendMessage(t.id, 'what is missing', (a) => { if (!chrome.runtime.lastError && a) window.answer = JSON.stringify(a.missing); })))`);
+  check('popup: the page answers it', await until(popup, `window.answer === '[]'`), true);
   check('popup: shows the age picked on the page', await until(popup, `document.getElementById('agePreset').value === '10080'`), true);
   const save = async (fields) => {
     await run(popup, `(() => { for (const [id, v] of Object.entries(${JSON.stringify(fields)})) {

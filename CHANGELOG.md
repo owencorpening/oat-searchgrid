@@ -7,6 +7,8 @@ What changed for people who use Search Grid. New entries go under "Unreleased";
 ## Unreleased
 
 - A simpler popup. It opens with four settings: hide videos older than, card width, order and Hide Shorts. Everything else is under **More**, which stays open or closed as you left it and says how many of its settings are on, such as "2 on". All your settings, hidden videos and hidden channels are kept, and every setting works as before. If a limit under More rules out the age you pick, Save opens More and says so.
+- The popup tells you when a filter can't work. If a filter is on and Search Grid can't read what it goes by on any video of a page full of them, such as the age, the popup says so. That can happen when YouTube changes its pages, or in a language Search Grid doesn't read. It sends nothing and asks for no new permission.
+- Hide Shorts now also hides Shorts that YouTube shows with a line of what is said in them. Those stayed on the page before.
 
 ## 1.5.0 (2026-12-31)
 
