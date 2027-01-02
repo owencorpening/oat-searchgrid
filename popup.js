@@ -59,6 +59,34 @@ const showWatchedLimit = () => { document.getElementById('watchedLimit').hidden 
 watchedBox.addEventListener('change', showWatchedLimit);
 const percentOf = (value) => Math.min(100, Math.max(0, parseInt(value, 10) || 0)) || DEFAULTS.watchedPercent;
 
+// More holds every setting but the four above it. It opens as it was left: in
+// storage.local, on this computer, apart from the settings.
+const moreToggle = document.getElementById('moreToggle');
+function showMore(open) {
+  moreToggle.setAttribute('aria-expanded', String(open));
+  document.querySelectorAll('.more').forEach((part) => { part.hidden = !open; });
+}
+moreToggle.addEventListener('click', () => {
+  const moreOpen = moreToggle.getAttribute('aria-expanded') !== 'true';
+  showMore(moreOpen);
+  chrome.storage.local.set({ moreOpen }, () => {});
+});
+
+// How many settings under More are on, as saved. The percentage is part of
+// Hide watched, and the two hide lists aren't settings.
+function showMoreCount(s) {
+  const on = [s.hideShelves === true, s.minAgeDays > 0, s.hideStreams === true, s.hideWatched === true,
+    ...LIMITS.map((id) => s[id] > 0)].filter(Boolean).length;
+  document.getElementById('moreCount').textContent = on ? ` ${on} on` : '';
+}
+
+// A problem with a setting under More shows that setting. It doesn't change how More was left.
+function showMoreProblem(text) {
+  showMore(true);
+  showStatus(text, true);
+  document.getElementById('status').scrollIntoView({ block: 'nearest' });
+}
+
 // "Saved" goes away by itself; a problem stays until the next Save.
 let statusTimer;
 function showStatus(text, problem = false) {
@@ -128,8 +156,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('hideShorts').checked = s.hideShorts === true;
     document.getElementById('hideShelves').checked = s.hideShelves === true;
     LIMITS.forEach((id) => { document.getElementById(id).value = s[id] > 0 ? s[id] : ''; });
+    showMoreCount(s);
   });
-  chrome.storage.local.get({ hiddenVideos: [], hiddenChannels: [] }, (s) => {
+  chrome.storage.local.get({ hiddenVideos: [], hiddenChannels: [], moreOpen: false }, (s) => {
+    showMore(s.moreOpen === true);
     showHiddenCount(s.hiddenVideos);
     showChannels(s.hiddenChannels);
   });
@@ -155,19 +185,20 @@ document.getElementById('save').addEventListener('click', () => {
   const hideShelves = document.getElementById('hideShelves').checked;
   const [shorterThan, longerThan, minViews] = LIMITS.map(limitIn);
   if (maxAgeDays && minAgeDays && !someAgeBetween(minAgeDays, maxAgeDays)) {
-    showStatus(minAgeDays > maxAgeDays
+    showMoreProblem(minAgeDays > maxAgeDays
       ? `Not saved: hiding videos newer than ${newest.words()} and older than ${oldest.words()} leaves none.`
-      : `Not saved: YouTube rounds ages, and none falls between ${minAgeDays} and ${maxAgeDays} days.`, true);
+      : `Not saved: YouTube rounds ages, and none falls between ${minAgeDays} and ${maxAgeDays} days.`);
     return;
   }
   if (shorterThan && longerThan >= shorterThan) {
-    showStatus('Not saved: no video is longer than ' + longerThan + ' and shorter than ' + shorterThan + ' minutes.', true);
+    showMoreProblem('Not saved: no video is longer than ' + longerThan + ' and shorter than ' + shorterThan + ' minutes.');
     return;
   }
   chrome.storage.sync.set({ cardWidth, maxAgeDays, order, hideShorts, hideShelves, shorterThan, longerThan, minViews, minAgeDays, hideStreams, hideWatched, watchedPercent }, () => {
     document.getElementById('watchedPercent').value = watchedPercent;
     oldest.show(maxAgeDays);
     newest.show(minAgeDays);
+    showMoreCount({ hideShelves, minAgeDays, hideStreams, hideWatched, shorterThan, longerThan, minViews });
     showStatus('Saved');
   });
 });

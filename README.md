@@ -54,6 +54,11 @@ apply as soon as you press **Save**. The row and the popup share one age
 limit. If you click an age in the row that is shorter than your "newer than"
 limit, nothing could match, so that limit is turned off and the row says so.
 
+The popup opens with four settings: older than, card width, order and Hide Shorts.
+**More** opens the rest, the videos and channels you hid, and the feedback link. It
+stays open or closed as you left it, and says how many of its settings are on, such
+as "2 on".
+
 The popup groups the settings by where they work: search results only, or
 search, home and channel pages. **The filters work on channel pages too**, on a
 channel's Videos and Live tabs and its own search. When they hide videos there, the
@@ -169,20 +174,20 @@ rather than built from source on install.
 
 ## Settings
 
-Click the extension icon to open the popup:
+Click the extension icon to open the popup. The settings marked * are under **More**:
 
 | Setting | What it does | Where it works | Default |
 | --- | --- | --- | --- |
 | Card min width (px) | Lower values pack more columns per row (grid uses `auto-fill`, so column count adapts to window width automatically). | Search results only | `320` |
 | Order | YouTube's order, Newest first or Most viewed. Sorts the search results loaded so far, by YouTube's rounded ages or view counts. The Tab key and screen readers keep YouTube's order. | Search results only | YouTube's order |
 | Hide Shorts | Removes Shorts shelves and single Shorts. | Search results only | Off |
-| Hide suggestion shelves | Removes rows such as "People also watched". | Search results only | Off |
+| Hide suggestion shelves * | Removes rows such as "People also watched". | Search results only | Off |
 | Hide videos older than | Any, Hour, Day, Week, Month (30 days), Year (365 days), or Custom with a number of days. The same setting as the row above search results, where one click applies it with no Save. Past streams and premieres ("Streamed 4y ago") count too. Only streams live now and undated items (e.g. upcoming videos, homepage shorts-shelf cards) are always shown. | Search, home and channel pages | Any (off) |
-| Hide videos newer than | The same choices. With the one above it makes a range. | Search, home and channel pages | Off |
-| Hide past streams | Hides finished live streams. Live, upcoming and premiered videos stay. | Search, home and channel pages | Off |
-| Hide watched videos | Hides videos whose red bar shows at least this much watched. Videos with no bar stay, which can be all of them when you're signed out or watch history is paused. | Search, home and channel pages | Off; 90% when on |
-| Longer than, Shorter than (min) | Hides videos that are not longer, or not shorter, than this many minutes. `4.5` works. Videos with no length on the card stay. | Search, home and channel pages | Empty (off) |
-| At least this many views | Hides videos with fewer views. Videos with no view count on the card stay. | Search, home and channel pages | Empty (off) |
+| Hide videos newer than * | The same choices. With the one above it makes a range. | Search, home and channel pages | Off |
+| Hide past streams * | Hides finished live streams. Live, upcoming and premiered videos stay. | Search, home and channel pages | Off |
+| Hide watched videos * | Hides videos whose red bar shows at least this much watched. Videos with no bar stay, which can be all of them when you're signed out or watch history is paused. | Search, home and channel pages | Off; 90% when on |
+| Longer than, Shorter than (min) * | Hides videos that are not longer, or not shorter, than this many minutes. `4.5` works. Videos with no length on the card stay. | Search, home and channel pages | Empty (off) |
+| At least this many views * | Hides videos with fewer views. Videos with no view count on the card stay. | Search, home and channel pages | Empty (off) |
 
 Videos and channels you hid with the buttons are gone from search, home and channel pages.
 `npm test` changes every setting on each kind of page and fails if the popup's

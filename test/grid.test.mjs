@@ -323,7 +323,7 @@ async function checkAgeRow(browser) {
       window.saved = data;
       window.chrome = { storage: {
         sync: { get: (d, cb) => cb({ ...d, ...data }), set: (o, cb) => { Object.assign(data, o); cb(); } },
-        local: { get: (d, cb) => cb(d), set: (o, cb) => cb() },
+        local: { get: (d, cb) => cb({ ...d, moreOpen: true }), set: (o, cb) => cb() },
       } };
     }, sync);
     await goTo(p, 'https://popup.test/');
@@ -1433,7 +1433,7 @@ async function checkChannels(browser) {
   const html = fs.readFileSync(path.join(ROOT, 'popup.html'), 'utf8').replace(/<script.*<\/script>/, '');
   await p.route('https://popup.test/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: html }));
   await p.addInitScript(() => {
-    window.local = { hiddenVideos: ['v1', 'v2'], hiddenChannels: [{ id: '@alpha', name: '<b>Alpha</b>' }, { id: 'UC1', name: 'A very long channel name that does not fit the popup' }, { id: '@x', name: '@x' }] };
+    window.local = { moreOpen: true, hiddenVideos: ['v1', 'v2'], hiddenChannels: [{ id: '@alpha', name: '<b>Alpha</b>' }, { id: 'UC1', name: 'A very long channel name that does not fit the popup' }, { id: '@x', name: '@x' }] };
     window.chrome = { storage: { sync: { get: (d, cb) => cb(d) }, local: { get: (d, cb) => cb({ ...d, ...window.local }), set: (o, cb) => { Object.assign(window.local, o); cb(); } } } };
   });
   await goTo(p, 'https://popup.test/');
@@ -1575,7 +1575,7 @@ async function checkRange(browser) {
   await p.route('https://popup.test/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: html }));
   await p.addInitScript(() => {
     window.saved = { minAgeDays: 45, hideStreams: true };
-    window.chrome = { storage: { sync: { get: (d, cb) => cb({ ...d, ...window.saved }), set: (o, cb) => { Object.assign(window.saved, o); cb(); } }, local: { get: (d, cb) => cb(d) } } };
+    window.chrome = { storage: { sync: { get: (d, cb) => cb({ ...d, ...window.saved }), set: (o, cb) => { Object.assign(window.saved, o); cb(); } }, local: { get: (d, cb) => cb({ ...d, moreOpen: true }) } } };
   });
   await goTo(p, 'https://popup.test/');
   await p.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'popup.js'), 'utf8') });
@@ -1742,7 +1742,7 @@ async function checkWatched(browser) {
     await p.route('https://popup.test/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: html }));
     await p.addInitScript((s) => {
       window.saved = s;
-      window.chrome = { storage: { sync: { get: (d, cb) => cb({ ...d, ...window.saved }), set: (o, cb) => { Object.assign(window.saved, o); cb(); } }, local: { get: (d, cb) => cb(d) } } };
+      window.chrome = { storage: { sync: { get: (d, cb) => cb({ ...d, ...window.saved }), set: (o, cb) => { Object.assign(window.saved, o); cb(); } }, local: { get: (d, cb) => cb({ ...d, moreOpen: true }) } } };
     }, saved);
     await goTo(p, 'https://popup.test/');
     await p.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'popup.js'), 'utf8') });
@@ -1909,6 +1909,80 @@ async function checkRemembered(browser) {
   return results;
 }
 
+// The popup's default panel, and everything else behind More (popup).
+async function checkMore(browser) {
+  const results = [];
+  const check = (test, got, expect) => results.push({
+    test, ok: JSON.stringify(got) === JSON.stringify(expect), got: JSON.stringify(got), expect: JSON.stringify(expect) });
+  const html = fs.readFileSync(path.join(ROOT, 'popup.html'), 'utf8').replace(/<script.*<\/script>/, '');
+  const popup = async (sync = {}, local = {}) => {
+    const p = await (await browser.newContext({ viewport: { width: 280, height: 600 } })).newPage();
+    await p.route('https://popup.test/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: html }));
+    await p.addInitScript(([s, l]) => {
+      window.sync = s; window.local = l;
+      const area = (data) => ({ get: (d, cb) => cb({ ...d, ...data }), set: (o, cb) => { Object.assign(data, o); cb(); } });
+      window.chrome = { storage: { sync: area(s), local: area(l) } };
+    }, [sync, local]);
+    await goTo(p, 'https://popup.test/');
+    await p.addScriptTag({ content: fs.readFileSync(path.join(ROOT, 'popup.js'), 'utf8') });
+    await p.evaluate(() => document.dispatchEvent(new Event('DOMContentLoaded')));
+    return p;
+  };
+  const inSight = (p) => p.evaluate(() => [...document.querySelectorAll('input, select, button, a, h2')]
+    .filter((el) => el.getClientRects().length).map((el) => el.id || el.textContent));
+  const toggle = (p) => p.evaluate(() => [document.getElementById('moreToggle').getAttribute('aria-expanded'), document.getElementById('moreToggle').innerText.replace(/\s+/g, ' ').trim()]);
+  const DEFAULT_PANEL = ['agePreset', 'cardWidth', 'order', 'hideShorts', 'moreToggle', 'save'];
+
+  let p = await popup();
+  check('a new user sees four controls, More and Save', await inSight(p), DEFAULT_PANEL);
+  check('closed, with no count', await toggle(p), ['false', 'More']);
+  check('the default panel fits without scrolling', await p.evaluate(() => document.documentElement.scrollHeight <= 600), true);
+  await p.focus('#moreToggle');
+  await p.keyboard.press('Enter');
+  check('Enter opens it, and keeps the focus', [await toggle(p), await p.evaluate(() => document.activeElement.id)], [['true', 'More'], 'moreToggle']);
+  check('open, everything is there', (await inSight(p)).filter((id) => !DEFAULT_PANEL.includes(id)),
+    ['hideShelves', 'newerPreset', 'hideStreams', 'hideWatched', 'longerThan', 'shorterThan', 'minViews', 'Hidden videos', 'unhide', 'channelsLabel', 'feedback', 'Buy me a coffee']);
+  check('open is remembered, and no setting is written', await p.evaluate(() => [window.local, window.sync]), [{ moreOpen: true }, {}]);
+  await p.click('#moreToggle');
+  check('closed is remembered', [await inSight(p), await p.evaluate(() => window.local)], [DEFAULT_PANEL, { moreOpen: false }]);
+  check('left open, it opens open', (await toggle(await popup({}, { moreOpen: true })))[0], 'true');
+  check('left closed, it opens closed', (await toggle(await popup({}, { moreOpen: false })))[0], 'false');
+
+  // The count: each setting under More by itself, all of them, and none of the four above.
+  for (const [key, value] of Object.entries({ hideShelves: true, minAgeDays: 1 / 24, hideStreams: true, hideWatched: true, longerThan: 4.5, shorterThan: 20, minViews: 500 })) {
+    check(`count: ${key}`, await toggle(await popup({ [key]: value })), ['false', 'More 1 on']);
+  }
+  check('count: not the four above, a percentage alone, or hidden videos', await toggle(await popup(
+    { maxAgeDays: 30, cardWidth: 200, order: 'newest', hideShorts: true, watchedPercent: 50 }, { hiddenVideos: ['a'] })), ['false', 'More']);
+
+  // Settings out of sight are kept by Save, to the value.
+  const all = { cardWidth: 260, maxAgeDays: 365, order: 'views', hideShorts: true, hideShelves: true, shorterThan: 20, longerThan: 4.5,
+    minViews: 1000, minAgeDays: 45, hideStreams: true, hideWatched: true, watchedPercent: 60 };
+  p = await popup(all);
+  check('count: all of them', await toggle(p), ['false', 'More 7 on']);
+  await p.click('#save');
+  check('Save with More closed changes nothing out of sight', [await p.evaluate(() => window.sync), await p.locator('#status').textContent()], [all, 'Saved']);
+  await p.click('#moreToggle');
+  await p.uncheck('#hideStreams');
+  check('the count is of what is saved', (await toggle(p))[1], 'More 7 on');
+  await p.click('#save');
+  check('Save updates the count', (await toggle(p))[1], 'More 6 on');
+  for (const size of ['', 'dark']) {
+    if (size) await p.emulateMedia({ colorScheme: 'dark' });
+    const ratio = await lowestContrast(p, '#moreCount', [211, 227, 253]);
+    results.push({ test: `contrast of the count${size && ', dark'}`, ok: ratio >= 4.5, got: String(ratio), expect: 'at least 4.5' });
+  }
+
+  // A limit out of sight that rules out the new one: it is shown, in sight of the message.
+  p = await popup({ minAgeDays: 365 }, { moreOpen: false });
+  await p.selectOption('#agePreset', { label: 'Week' });
+  await p.click('#save');
+  check('a clash with a setting under More opens it', [await toggle(p), await p.locator('#status').textContent(), await p.evaluate(() => window.sync), await p.evaluate(() => window.local),
+    await p.evaluate(() => { const r = document.getElementById('status').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })],
+  [['true', 'More 1 on'], 'Not saved: hiding videos newer than 1 year and older than 1 week leaves none.', { minAgeDays: 365 }, { moreOpen: false }, true]);
+  return results;
+}
+
 // Where each setting works, against the heading it has in the popup. Every setting
 // is changed on each kind of page, and the page is compared with how it looked.
 const POPUP_SCOPES = {
@@ -1956,7 +2030,7 @@ async function checkScope(browser) {
   const html = fs.readFileSync(path.join(ROOT, 'popup.html'), 'utf8').replace(/<script.*<\/script>/, '');
   await popup.route('https://popup.test/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: html }));
   await popup.addInitScript(() => {
-    const area = { get: (d, cb) => cb({ ...d, maxAgeDays: 45, minAgeDays: 12, hideWatched: true,
+    const area = { get: (d, cb) => cb({ ...d, moreOpen: true, maxAgeDays: 45, minAgeDays: 12, hideWatched: true,
       hiddenVideos: ['a'], hiddenChannels: [{ id: '@one', name: 'A very long channel name that does not fit the popup' }] }), set: (o, cb) => cb() };
     window.chrome = { storage: { sync: area, local: area } };
   });
@@ -2411,7 +2485,7 @@ async function checkAccessibility(browser) {
   await p.route('https://popup.test/', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: html }));
   await p.addInitScript(() => {
     window.sync = { maxAgeDays: 45, minAgeDays: 2, hideWatched: true };
-    window.local = { hiddenVideos: ['v1', 'v2'], hiddenChannels: ['Alpha', 'Beta', 'Gamma'].map((name) => ({ id: '@' + name, name })) };
+    window.local = { moreOpen: true, hiddenVideos: ['v1', 'v2'], hiddenChannels: ['Alpha', 'Beta', 'Gamma'].map((name) => ({ id: '@' + name, name })) };
     const area = (data) => ({ get: (d, cb) => cb({ ...d, ...data }), set: (o, cb) => { Object.assign(data, o); cb(); } });
     window.chrome = { storage: { sync: area(window.sync), local: area(window.local) } };
   });
@@ -2550,6 +2624,13 @@ async function main() {
     checks++;
     console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
     if (!r.ok) failures.push(`age row: ${r.test}: expected ${r.expect}, got ${r.got}`);
+  }
+
+  console.log('\npopup: More');
+  for (const r of await alone(checkMore)) {
+    checks++;
+    console.log(`  ${r.ok ? 'PASS' : 'FAIL'}  ${r.test}`);
+    if (!r.ok) failures.push(`popup, More: ${r.test}: expected ${r.expect}, got ${r.got}`);
   }
 
   console.log('\nnewest first');
