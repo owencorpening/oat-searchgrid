@@ -68,10 +68,10 @@ for (const [what, kind, html, changed] of [
   ['views: other words', 'search', swap(SEARCH, /(\d)([KM]?)<\/span><span/g, '$1$2 plays</span><span'), ['no view count found on 12 of 12 videos']],
   ['channel: another address', 'search', swap(SEARCH, '/@', '/c/'), ['no channel link found on 12 of 12 videos']],
   ['live: another class', 'search', swap(SEARCH, 'ytBadgeShapeLive', 'ytBadgeShapeNow'), ['no live mark found on any of 15 videos, on a page that should have live ones']],
-  ['Shorts: another address', 'search', swap(SEARCH, '/shorts/', '/brief/'), ['no Shorts found in the search results']],
+  ['Shorts: another address', 'search', swap(SEARCH, '/shorts/', '/brief/'), ['3 results link to neither a video nor a Short']],
   ['Shorts: thumbnail has another id', 'search', swap(SEARCH, 'id="thumbnail"', 'id="picture"'), ['Hide Shorts leaves 1 of 3 rows with Shorts']],
   ['cards: another tag', 'search', swap(SEARCH, 'ytd-video-renderer', 'ytd-video-2027'), ['no video card recognized, though the page links to 16 videos']],
-  ['results: another list', 'search', swap(SEARCH, 'ytd-item-section-renderer', 'ytd-item-2027'), ['no Shorts found in the search results', "the results aren't laid out as a grid"]],
+  ['results: another list', 'search', swap(SEARCH, 'ytd-item-section-renderer', 'ytd-item-2027'), ["the results aren't laid out as a grid"]],
   ['channel page, age: other words', 'channel', swap(CHANNEL, / ago</g, ' back<'), ['no age found on 12 of 12 videos', 'no view count found on 12 of 12 videos']],
   ['channel page, age and views: another class', 'channel', swap(CHANNEL, ROW, 'ytNewText'), ['no age found on 12 of 12 videos', 'no view count found on 12 of 12 videos']],
   ['channel page, streams: other words', 'channel', swap(CHANNEL, 'Streamed ', ''), ['no "Streamed ..." found on any of 12 finished videos of a Live tab']],
@@ -91,6 +91,13 @@ for (const [what, answer, words] of [
   const got = await command(['search', 'channel'], answer);
   check(`refused, ${what}`, [got.end, got.said.includes(words), got.opened.some((u) => u.includes('/streams')), got.changed], [2, true, false, []]);
 }
+const noShorts = await command('search', SEARCH.replace(/<ytd-video-renderer>.*?<\/ytd-video-renderer>/gs, (card) => (card.includes('/shorts/') ? '' : card)));
+check('no Shorts came', [noShorts.end, noShorts.changed, /Hide Shorts was not checked/.test(noShorts.said)], [2, [], true]);
+const allShorts = await command('search', SEARCH.replace(/<ytd-video-renderer>.*?<\/ytd-video-renderer>/gs, (card) => (card.includes('/shorts/') ? card.repeat(3) : card.includes('LIVE') ? card : '')));
+check('only Shorts and live videos', [allShorts.end, allShorts.changed], [0, []]);
+const shelf = '<grid-shelf-view-model><a href="/shorts/MADEUP00040">A Short</a></grid-shelf-view-model>';
+const shelves = await command('search', SEARCH.replace(/<ytd-video-renderer>.*<\/ytd-video-renderer>/s, shelf.repeat(6)).replace('</body>', '<!-- no live ones either --></body>'));
+check('only shelves of Shorts: the grid is not judged', shelves.changed.filter((c) => !c.startsWith('no live mark')), []);
 const few = await command('search', '<html><body><a href="/watch?v=1">one</a></body></html>');
 check('a page with nothing on it', [few.end, few.changed, /only 1 videos came/.test(few.said)], [2, [], true]);
 

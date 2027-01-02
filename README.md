@@ -307,6 +307,8 @@ with 0 (nothing changed), 1 (something did) or 2 (it couldn't check everything).
   Once is enough: it isn't scheduled, isn't in `npm test` or CI, and shouldn't be.
   YouTube's robots.txt asks automated visitors not to open search pages, so keep
   it to a person running it now and then.
+- YouTube gives different results each time. If no Shorts came, it says that Hide
+  Shorts was not checked and ends with 2; that isn't a change.
 - One page can be unusual. Look at it in a browser before you change `content.js`.
 - It can't see what needs an account (the red watched bar), and it reads English only.
 

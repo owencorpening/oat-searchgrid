@@ -17,14 +17,15 @@ const ROOT = new URL('../', import.meta.url);
 const CONTENT_JS = fs.readFileSync(new URL('content.js', ROOT), 'utf8');
 const GRID_CSS = fs.readFileSync(new URL('grid.css', ROOT), 'utf8');
 
-// "wants" is what each page is there to show. The language is fixed: the words for the
+// "wants" is what each page is there to show. The first usually mixes single Shorts with videos,
+// which is where Hide Shorts once missed some. The language is fixed: the words for the
 // others are in docs/ages-by-language.md, with how they were checked.
 export const PAGES = [
   { name: 'Search: cooking', url: 'https://www.youtube.com/results?search_query=cooking&hl=en&gl=US', wants: ['age', 'length', 'views', 'channel', 'grid', 'shorts'] },
   { name: 'Search: live news', url: 'https://www.youtube.com/results?search_query=live+news&hl=en&gl=US', wants: ['age', 'length', 'views', 'channel', 'grid', 'live'] },
   { name: 'Channel: NASA, Live tab', url: 'https://www.youtube.com/@NASA/streams?hl=en&gl=US', wants: ['age', 'length', 'views', 'live', 'streams'] },
 ];
-const ENOUGH = 8; // videos on a page, below which it says nothing either way
+const ENOUGH = 5; // videos on a page, below which it says nothing either way
 const PART = 0.25; // more than this share unread is a change too
 
 // Runs in the page, after content.js and in its world. Takes the same look as Hide
@@ -33,7 +34,8 @@ function look(css) {
   const style = document.createElement('style');
   style.textContent = css;
   document.head.append(style);
-  let grid = document.querySelector('ytd-search :is(ytd-video-renderer, yt-lockup-view-model)');
+  const card = document.querySelector('ytd-search :is(ytd-video-renderer, yt-lockup-view-model)');
+  let grid = card;
   while (grid && getComputedStyle(grid).display !== 'grid') grid = grid.parentElement;
   const shorts = () => [...document.querySelectorAll(SEARCH_GRID + ' > *')]
     .filter((cell) => isShort(cell) && !cell.matches(ADS + ', ytd-channel-renderer') && cell.getClientRects().length);
@@ -41,10 +43,13 @@ function look(css) {
   document.documentElement.classList.add('yt-grid-no-shorts');
   const after = shorts().length;
   document.documentElement.classList.remove('yt-grid-no-shorts');
+  // By its first link, the thumbnail's. Anything but a video or a Short is new to Search Grid.
+  const strange = [...document.querySelectorAll('ytd-search ytd-video-renderer')].filter((card) => inPlay(card) &&
+    !/\/(watch\?|shorts\/)/.test(card.querySelector('a[href]')?.href)).length;
   const unread = [...document.querySelectorAll(CARDS)].filter((card) => inPlay(card) && !isShort(card) && !isUnfinished(card) && ageOf(card).age === null);
   const texts = unread.flatMap((card) => [...card.querySelectorAll('span, badge-shape')].filter((el) => !el.children.length || el.matches('badge-shape'))
     .map((el) => el.textContent.trim()).filter((text) => text && text.length < 30 && /\p{N}/u.test(text)));
-  return { ...whatIsRead(), grid: !!grid, shorts: before, shortsLeft: after, texts: [...new Set(texts)].slice(0, 6) };
+  return { ...whatIsRead(), grid: !card || !!grid, // a page of shelves only has nothing to lay out shorts: before, shortsLeft: after, strange, texts: [...new Set(texts)].slice(0, 6) };
 }
 
 const STUB = `globalThis.chrome = { storage: {
@@ -79,10 +84,8 @@ export function changes(seen, wants) {
   if (wants.includes('live') && !seen.live) out.push(`no live mark found on any of ${seen.videos} videos, on a page that should have live ones`);
   // With no ages at all, this would only say the same thing twice.
   if (wants.includes('streams') && seen.age && !seen.streams) out.push(`no "Streamed ..." found on any of ${seen.judged} finished videos of a Live tab`);
-  if (wants.includes('shorts')) {
-    if (!seen.shorts) out.push('no Shorts found in the search results');
-    else if (seen.shortsLeft) out.push(`Hide Shorts leaves ${seen.shortsLeft} of ${seen.shorts} rows with Shorts`);
-  }
+  if (seen.strange) out.push(`${seen.strange} results link to neither a video nor a Short`);
+  if (seen.shortsLeft) out.push(`Hide Shorts leaves ${seen.shortsLeft} of ${seen.shorts} rows with Shorts`);
   if (wants.includes('grid') && !seen.grid) out.push("the results aren't laid out as a grid");
   return out;
 }
@@ -107,7 +110,7 @@ export async function checkYouTube(context, { pages = PAGES, pause = 10000, pati
         say(`${name}\n  Not checked: the page didn't open (${err.message.split('\n')[0]}).`);
         return 2;
       }
-      await page.waitForFunction((n) => document.querySelectorAll('a[href*="/watch?v="]').length >= n, ENOUGH * 2, { timeout: patience }).catch(() => {});
+      await page.waitForFunction((n) => document.querySelectorAll('a[href*="/watch?v="], a[href*="/shorts/"]').length >= n, 12, { timeout: patience }).catch(() => {});
       await page.waitForTimeout(Math.min(2000, pause));
       const why = refusal(response.status(), page.url());
       if (why) {
@@ -115,22 +118,26 @@ export async function checkYouTube(context, { pages = PAGES, pause = 10000, pati
         return 2;
       }
       const seen = await readPage(context, page);
-      if (Math.max(seen.videos, seen.loose) < ENOUGH) {
-        say(`${name}\n  Not checked: only ${Math.max(seen.videos, seen.loose)} videos came. That says nothing about Search Grid.`);
+      const came = Math.max(seen.videos + seen.shorts, seen.loose);
+      if (came < ENOUGH) {
+        say(`${name}\n  Not checked: only ${came} videos came. That says nothing about Search Grid.`);
         continue;
       }
-      checked++;
+      // YouTube gives the same search Shorts one time and none the next, so none is no change.
+      const noShorts = wants.includes('shorts') && !seen.shorts;
+      if (!noShorts) checked++;
       const wrong = changes(seen, wants);
       changed += wrong.length;
       say(`${name}\n  ${seen.videos} videos, ${seen.judged} of them finished: age on ${seen.age}, length on ${seen.length}, views on ${seen.views}, channel on ${seen.channel}. ` +
         `${seen.live} live, ${seen.streams} past streams${wants.includes('shorts') ? `, ${seen.shorts} rows with Shorts` : ''}.`);
+      if (noShorts) say('  No Shorts came this time, so Hide Shorts was not checked.');
       wrong.forEach((line) => say(`  CHANGED: ${line}.`));
       if (wrong.length && seen.texts.length) say(`  Texts on videos without an age: ${seen.texts.map((t) => `"${t}"`).join(', ')}`);
     } finally { await page.close(); }
   }
   say(changed ? `\n${changed} ${changed === 1 ? 'thing has' : 'things have'} changed. Look at the page in a browser before you change content.js: one page can be unusual.`
     : checked === pages.length ? '\nNothing changed: Search Grid finds everything it looks for.'
-      : `\nNothing changed on the ${checked} of ${pages.length} pages that could be checked.`);
+      : `\nNo change seen, but only ${checked} of ${pages.length} pages could be checked in full.`);
   return changed ? 1 : checked === pages.length ? 0 : 2;
 }
 

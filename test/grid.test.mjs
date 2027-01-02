@@ -2083,7 +2083,7 @@ async function checkScope(browser) {
   check('popup: every setting has a name of its own', [fields.length, new Set(fields.map((n) => n.name?.value).filter(Boolean)).size], [14, 14]);
   const groupOf = (n) => { while (n && n.role?.value !== 'group') n = parents.get(n.nodeId); return n?.name?.value; };
   check('popup: screen readers get the heading with every setting', fields.filter((n) => !POPUP_SCOPES[groupOf(n)]).map((n) => n.name?.value), []);
-  const focusable = await popup.evaluate(() => [...document.querySelectorAll('input, select, button, a[href]')].map((el) => el.id || el.textContent));
+  const focusable = await popup.evaluate(() => [...document.querySelectorAll('input, select, button, a[href]')].filter((el) => !el.hidden).map((el) => el.id || el.textContent));
   for (const [key, expect] of [['Tab', focusable], ['Shift+Tab', [...focusable].reverse()]]) {
     const reached = [];
     const covered = [];
@@ -2518,7 +2518,7 @@ async function checkAccessibility(browser) {
   await p.keyboard.press('Space');
   await p.focus('#save');
   await p.keyboard.press('Enter');
-  check('popup: Space ticks, Enter saves, and it says so', [await p.evaluate(() => window.sync.hideShorts), await p.getByRole('status').first().textContent()], [true, 'Saved']);
+  check('popup: Space ticks, Enter saves, and it says so', [await p.evaluate(() => window.sync.hideShorts), await p.locator('#status').textContent()], [true, 'Saved']);
   enough('popup: contrast of "Saved"', await lowestContrast(p, '#status', [255, 255, 255]));
   await p.selectOption('#agePreset', '0');
   await p.focus('#agePreset');
